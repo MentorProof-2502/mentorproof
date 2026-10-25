@@ -9,8 +9,8 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
-def register(data: RegisterRequest):
-    user = register_user(data)
+async def register(data: RegisterRequest):
+    user = await register_user(data)
     return {
         "user": {
             "id": user.id,

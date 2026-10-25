@@ -16,14 +16,20 @@ class UserRecord:
     created_at: datetime
 
 
+# TODO(BACKEND-2): temporary in-memory storage. Replace with a PostgreSQL
+# repository once the DB and models (User, Profile) are ready.
 class InMemoryUserRepository:
     def __init__(self) -> None:
-        self._users: dict[str, UserRecord] = {}
+        self._by_email: dict[str, UserRecord] = {}
+        self._by_id: dict[UUID, UserRecord] = {}
 
-    def get_by_email(self, email: str) -> UserRecord | None:
-        return self._users.get(email.lower())
+    async def get_by_email(self, email: str) -> UserRecord | None:
+        return self._by_email.get(email.lower())
 
-    def create(self, email: str, password_hash: str, display_name: str) -> UserRecord:
+    async def get_by_id(self, user_id: UUID) -> UserRecord | None:
+        return self._by_id.get(user_id)
+
+    async def create(self, email: str, password_hash: str, display_name: str) -> UserRecord:
         record = UserRecord(
             id=uuid4(),
             email=email.lower(),
@@ -33,7 +39,8 @@ class InMemoryUserRepository:
             status="active",
             created_at=datetime.now(timezone.utc),
         )
-        self._users[record.email] = record
+        self._by_email[record.email] = record
+        self._by_id[record.id] = record
         return record
 
 
