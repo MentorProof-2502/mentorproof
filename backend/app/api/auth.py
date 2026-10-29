@@ -1,8 +1,11 @@
 """Authentication endpoints."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.deps import get_current_user
+from app.repositories.user_repository import UserRecord
 from app.schemas.auth import (
+    CurrentUserResponse,
     LoginRequest,
     LoginResponse,
     LogoutRequest,
@@ -11,6 +14,7 @@ from app.schemas.auth import (
     RefreshResponse,
     RegisterRequest,
     RegisterResponse,
+    UserResponse,
 )
 from app.services.auth_service import (
     login_user,
@@ -31,6 +35,7 @@ async def register(data: RegisterRequest):
             "id": user.id,
             "email": user.email,
             "displayName": user.display_name,
+            "role": user.role,
             "status": user.status,
             "createdAt": user.created_at,
         }
@@ -53,3 +58,16 @@ async def refresh(data: RefreshRequest):
 async def logout(data: LogoutRequest = LogoutRequest()):
     """Завершение текущей сессии пользователя."""
     return await logout_user(data)
+
+
+@router.get("/me", response_model=CurrentUserResponse, status_code=200)
+async def get_me(current_user: UserRecord = Depends(get_current_user)) -> CurrentUserResponse:
+    """Получение профиля текущего аутентифицированного пользователя."""
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        displayName=current_user.display_name,
+        role=current_user.role,
+        status=current_user.status,
+        createdAt=current_user.created_at,
+    )
