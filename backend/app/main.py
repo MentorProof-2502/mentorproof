@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.profile import router as profile_router
 from app.core.errors import AppError
 
 app = FastAPI(title="MentorProof API")
@@ -64,3 +65,4 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(profile_router)
