@@ -59,9 +59,9 @@ async def update_my_profile(
         )
 
     return {
-        **_profile_data(updated_user),
-        "updatedAt": datetime.now(timezone.utc),
-    }
+    **_profile_data(updated_user),
+    "updatedAt": updated_user.updated_at,
+}
 
 
 async def get_public_profile(user_id: UUID) -> dict:
