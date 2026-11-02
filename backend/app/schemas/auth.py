@@ -1,4 +1,4 @@
-"""Schemas for registration."""
+"""Schemas for authentication and registration."""
 
 from datetime import datetime
 from uuid import UUID
@@ -26,8 +26,12 @@ class UserResponse(BaseModel):
     id: UUID
     email: EmailStr
     displayName: str
+    role: str = "user"
     status: str
     createdAt: datetime
+
+
+CurrentUserResponse = UserResponse
 
 
 class RegisterResponse(BaseModel):
