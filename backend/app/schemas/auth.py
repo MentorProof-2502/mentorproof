@@ -32,3 +32,43 @@ class UserResponse(BaseModel):
 
 class RegisterResponse(BaseModel):
     user: UserResponse
+
+
+class UserBriefResponse(BaseModel):
+    id: UUID
+    displayName: str
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LoginResponse(BaseModel):
+    accessToken: str
+    refreshToken: str
+    tokenType: str = "Bearer"
+    expiresIn: int = 900
+    user: UserBriefResponse
+
+
+class RefreshRequest(BaseModel):
+    refreshToken: str
+
+
+class RefreshResponse(BaseModel):
+    accessToken: str
+    refreshToken: str
+    tokenType: str = "Bearer"
+    expiresIn: int = 900
+
+
+class LogoutRequest(BaseModel):
+    refreshToken: str | None = None
+
+
+class LogoutResponse(BaseModel):
+    success: bool = True
+    message: str = "Успешный выход из системы"
