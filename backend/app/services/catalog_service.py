@@ -21,6 +21,25 @@ async def get_categories() -> list[dict]:
     ]
 
 
+async def get_category_by_id(category_id: UUID) -> dict:
+    """Получить категорию по идентификатору."""
+
+    category = await catalog_repository.get_category_by_id(category_id)
+
+    if category is None:
+        raise AppError(
+            status_code=404,
+            code="CATEGORY_NOT_FOUND",
+            message="Категория не найдена",
+        )
+
+    return {
+        "id": category.id,
+        "name": category.name,
+        "description": category.description,
+    }
+
+
 async def get_skills(
     category_id: UUID | None = None,
     query: str | None = None,
@@ -78,4 +97,39 @@ async def get_skills(
             "limit": limit,
             "nextCursor": next_cursor,
         },
+    }
+
+
+async def get_skill_by_id(skill_id: UUID) -> dict:
+    """Получить навык по идентификатору."""
+
+    skill = await catalog_repository.get_skill_by_id(skill_id)
+
+    if skill is None:
+        raise AppError(
+            status_code=404,
+            code="SKILL_NOT_FOUND",
+            message="Навык не найден",
+        )
+
+    category = await catalog_repository.get_category_by_id(
+        skill.category_id
+    )
+
+    if category is None:
+        raise AppError(
+            status_code=404,
+            code="CATEGORY_NOT_FOUND",
+            message="Категория навыка не найдена",
+        )
+
+    return {
+        "id": skill.id,
+        "name": skill.name,
+        "description": skill.description,
+        "category": {
+            "id": category.id,
+            "name": category.name,
+        },
+        "status": skill.status,
     }

@@ -33,10 +33,13 @@ class InMemoryCatalogRepository:
         self._skills: dict[UUID, SkillRecord] = {}
 
     async def list_categories(self) -> list[CategoryRecord]:
-        """Вернуть список всех категорий."""
+        """Вернуть список всех категорий в алфавитном порядке."""
         return sorted(
             self._categories.values(),
-            key=lambda category: str(category.id),
+            key=lambda category: (
+                category.name.casefold(),
+                str(category.id),
+            ),
         )
 
     async def list_skills(
@@ -71,7 +74,12 @@ class InMemoryCatalogRepository:
                 if search_query in skill.name.casefold()
             ]
 
-        skills.sort(key=lambda skill: str(skill.id))
+        skills.sort(
+            key=lambda skill: (
+                skill.name.casefold(),
+                str(skill.id),
+            )
+        )
 
         if cursor is not None:
             cursor_index = next(
@@ -105,6 +113,13 @@ class InMemoryCatalogRepository:
     ) -> CategoryRecord | None:
         """Найти категорию по идентификатору."""
         return self._categories.get(category_id)
+
+    async def get_skill_by_id(
+        self,
+        skill_id: UUID,
+    ) -> SkillRecord | None:
+        """Найти навык по идентификатору."""
+        return self._skills.get(skill_id)
 
 
 catalog_repository = InMemoryCatalogRepository()
