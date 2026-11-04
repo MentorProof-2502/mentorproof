@@ -1,49 +1,88 @@
+import asyncio
 
-import pytest
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
-from app.core.database import engine, SessionLocal, get_db
+from app.core import database
+from app.core.database import engine, AsyncSessionLocal
 
 
 def test_database_connection():
     """Проверка подключения к PostgreSQL."""
-    with engine.connect() as connection:
-        result = connection.execute(
-            text("SELECT current_database()")
-        ).scalar()
 
-    assert isinstance(result, str) and len(result) > 0
+    async def check():
+        async with engine.connect() as connection:
+            result = await connection.execute(
+                text("SELECT current_database()")
+            )
+            database_name = result.scalar_one()
+
+            assert isinstance(database_name, str)
+            assert len(database_name) > 0
+
+    async def check_and_dispose():
+        try:
+            await check()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(check_and_dispose())
 
 
 def test_database_session():
-    """Проверка выполнения запроса через сессию."""
-    with SessionLocal() as session:
-        result = session.execute(
-            text("SELECT 1")
-        ).scalar()
+    """Проверка запроса через асинхронную сессию."""
 
-    assert result == 1
+    async def check():
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                text("SELECT 1")
+            )
+            assert result.scalar_one() == 1
+
+    async def check_and_dispose():
+        try:
+            await check()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(check_and_dispose())
 
 
 def test_get_db_closes_session(monkeypatch):
     """Проверка закрытия сессии после использования."""
-    from unittest.mock import MagicMock
-    from app.core import database
 
-    mock_session = MagicMock(spec=Session)
-    mock_session.__enter__.return_value = mock_session
+    class FakeSession:
+        def __init__(self):
+            self.closed = False
 
-    mock_session_factory = MagicMock(return_value=mock_session)
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc_value, traceback):
+            self.closed = True
+
+        async def rollback(self):
+            pass
+
+        async def close(self):
+            self.closed = True
+
+    fake_session = FakeSession()
+
     monkeypatch.setattr(
-        database, "SessionLocal", mock_session_factory
+        database,
+        "AsyncSessionLocal",
+        lambda: fake_session,
     )
 
-    db_generator = database.get_db()
-    session = next(db_generator)
+    async def check():
+        db_generator = database.get_db()
 
-    assert session is mock_session
+        session = await anext(db_generator)
 
-    db_generator.close()
+        assert session is fake_session
 
-    mock_session.__exit__.assert_called_once()
+        await db_generator.aclose()
+
+        assert fake_session.closed
+
+    asyncio.run(check())
