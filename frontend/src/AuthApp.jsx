@@ -35,8 +35,8 @@ function validateAuthForm(values, isRegister) {
   return errors;
 }
 
-function AuthApp() {
-  const [isRegister, setIsRegister] = useState(false);
+function AuthApp({ initialMode = "login" }) {
+  const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");

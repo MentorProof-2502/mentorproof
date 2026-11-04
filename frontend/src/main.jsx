@@ -1,10 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import AuthApp from "./AuthApp.jsx";
+import App from "./App.jsx";
 import "./reset.css";
+import "./styles/global.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <AuthApp />
+    <App />
   </StrictMode>
 );
