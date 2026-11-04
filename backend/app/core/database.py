@@ -9,7 +9,6 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import settings
 
-
 engine = create_async_engine(
     settings.ASYNC_DATABASE_URL,
     pool_size=settings.DB_POOL_SIZE,
@@ -19,7 +18,6 @@ engine = create_async_engine(
     pool_pre_ping=settings.DB_POOL_PRE_PING,
     echo=False,
 )
-
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
@@ -31,6 +29,7 @@ AsyncSessionLocal = async_sessionmaker(
 
 class Base(DeclarativeBase):
     """Базовый класс для моделей SQLAlchemy."""
+
     pass
 
 
@@ -42,5 +41,3 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
-        finally:
-            await session.close()
