@@ -1,15 +1,18 @@
-from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, String
+from sqlalchemy import String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.profile import Profile
 
 
-class User(Base):
-    """Модель пользователя MentorProof."""
+class User(TimestampMixin, Base):
+    """Модель учётной записи пользователя MentorProof."""
 
     __tablename__ = "users"
 
@@ -31,31 +34,24 @@ class User(Base):
         nullable=False,
     )
 
-    display_name: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False,
-    )
-
     role: Mapped[str] = mapped_column(
-        String(50),
+        String(20),
         nullable=False,
         default="user",
+        server_default="user",
     )
 
     status: Mapped[str] = mapped_column(
-        String(50),
+        String(20),
         nullable=False,
         default="active",
+        server_default="active",
     )
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-    )
-
-    profile: Mapped["Profile"] = relationship(
+    profile: Mapped["Profile | None"] = relationship(
         "Profile",
         back_populates="user",
         uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
