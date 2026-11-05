@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { profile as initialProfile } from "../../mocks/profile.js";
 import "./ProfilePage.css";
 
@@ -21,11 +21,6 @@ function ProfilePage({ isOwnProfile = true }) {
     bio: initialProfile.bio,
     location: initialProfile.location,
   });
-  const totalSessions = useMemo(
-    () => profile.skills.reduce((sum, skill) => sum + skill.completedSessionsCount, 0),
-    [profile.skills],
-  );
-
   function updateForm(event) {
     const { name, value } = event.target;
     setFormValues((current) => ({ ...current, [name]: value }));
@@ -140,11 +135,6 @@ function ProfilePage({ isOwnProfile = true }) {
                       <strong>{skill.name}</strong>
                       <Rating value={skill.averageScore} />
                     </div>
-                    <div className="skill-metrics">
-                      <span><b>{skill.completedSessionsCount}</b> занятий</span>
-                      <span><b>{skill.reviewsCount}</b> отзывов</span>
-                      <span><b>{skill.uniqueLearnersCount}</b> учеников</span>
-                    </div>
                     <span className={skill.isExpertVerified ? "verified-skill" : "unverified-skill"}>
                       {skill.isExpertVerified ? "Подтверждено экспертом" : "Не подтверждено"}
                     </span>
@@ -167,8 +157,12 @@ function ProfilePage({ isOwnProfile = true }) {
             </section>
             <section className="profile-card reputation-card">
               <p className="sidebar-label">ПРАКТИКА</p>
-              <strong>{totalSessions} завершённых занятий</strong>
-              <small>Суммарно по навыкам пользователя</small>
+              <strong>Общая статистика</strong>
+              <div className="practice-metrics">
+                <span><b>{profile.stats.completedSessionsCount}</b> завершённых занятий</span>
+                <span><b>{profile.stats.reviewsCount}</b> отзывов</span>
+                <span><b>{profile.stats.uniqueLearnersCount}</b> уникальных учеников</span>
+              </div>
             </section>
             {!isOwnProfile && profile.resumeUrl && <a className="resume-link" href={profile.resumeUrl}>Посмотреть резюме кандидата →</a>}
           </aside>

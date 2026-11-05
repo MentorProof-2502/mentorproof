@@ -14,6 +14,10 @@ describe("ProfilePage", () => {
     expect(screen.getByText("SOFT SKILLS")).toBeInTheDocument();
     expect(screen.queryByText("Коммуникация")).not.toBeInTheDocument();
     expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
+    expect(screen.getByText("Общая статистика")).toBeInTheDocument();
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText(/завершённых занятий/)).toBeInTheDocument();
+    expect(screen.queryByText("7 занятий")).not.toBeInTheDocument();
   });
 
   it("редактирует личные данные в демонстрационном режиме", () => {

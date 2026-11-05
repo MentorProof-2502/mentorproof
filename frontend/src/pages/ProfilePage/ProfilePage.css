@@ -176,10 +176,6 @@
 .rating-value { color: var(--profile-muted); font-size: 12px; }
 .rating-value b { color: #a66f24; font-size: 17px; }
 .no-rating { color: var(--profile-muted); font-size: 12px; }
-.skill-metrics { display: flex; gap: 13px; color: var(--profile-muted); font-size: 11px; }
-.skill-metrics span { display: grid; gap: 2px; text-align: center; }
-.skill-metrics b { color: var(--profile-ink); font-size: 14px; }
-
 .profile-sidebar { display: grid; gap: 18px; }
 .stats-card { padding: 25px; }
 .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 20px; }
@@ -193,6 +189,9 @@
 .reputation-card { display: grid; gap: 10px; padding: 24px; }
 .reputation-card > strong { font-size: 18px; }
 .reputation-card small { color: var(--profile-muted); line-height: 1.5; }
+.practice-metrics { display: grid; gap: 8px; color: var(--profile-muted); font-size: 12px; }
+.practice-metrics span { display: flex; justify-content: space-between; gap: 12px; }
+.practice-metrics b { color: var(--profile-ink); }
 .karma-card { background: #20231f; color: white; }
 .karma-card .sidebar-label { color: #c9c3ff; }
 .karma-card small { color: #b8bdb6; }
@@ -217,7 +216,6 @@
   .profile-grid { grid-template-columns: 1fr; }
   .profile-sidebar { grid-template-columns: 1fr 1fr; }
   .skill-list li { grid-template-columns: auto 1fr auto; padding: 12px 0; }
-  .skill-metrics { grid-column: 2; justify-self: start; }
   .verified-skill, .unverified-skill { grid-column: 3; grid-row: 1 / span 2; }
 }
 
@@ -235,7 +233,6 @@
   .about-card, .skills-card { padding: 23px 20px; }
   .skill-list li { grid-template-columns: auto 1fr; padding: 12px 0; }
   .verified-skill, .unverified-skill { grid-column: 2; grid-row: auto; width: fit-content; }
-  .skill-metrics { grid-column: 2; flex-wrap: wrap; }
   .profile-sidebar { grid-template-columns: 1fr; }
   .edit-fields { grid-template-columns: 1fr; }
   .wide-field { grid-column: auto; }
