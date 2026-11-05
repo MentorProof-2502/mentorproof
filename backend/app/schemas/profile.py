@@ -1,4 +1,3 @@
-
 """Pydantic-схемы для профиля пользователя."""
 
 from datetime import datetime

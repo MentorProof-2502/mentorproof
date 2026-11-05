@@ -56,7 +56,6 @@ class InMemoryUserRepository:
 
         return user
 
-
     async def create(self, email: str, password_hash: str, display_name: str) -> UserRecord:
         record = UserRecord(
             id=uuid4(),
