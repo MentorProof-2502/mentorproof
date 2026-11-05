@@ -104,4 +104,3 @@ def test_user_profile_one_to_one_relationship():
     assert user.profile is profile
     assert profile.user is user
     assert profile.display_name == "Иван Ментор"
-

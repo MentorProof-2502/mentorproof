@@ -34,6 +34,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mentorproof}:${POSTGRES_PASSWORD:-mentorproof}@db:5432/${POSTGRES_DB:-mentorproof}
     volumes:
       - ../backend/app:/app/app:ro
+      - ../backend/alembic:/app/alembic
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
