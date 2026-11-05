@@ -97,6 +97,8 @@ async def test_database_connection():
             result = (await connection.execute(text("SELECT current_database()"))).scalar()
     except Exception:
         pytest.skip("PostgreSQL сервер не запущен или не настроен локально")
+    finally:
+        await engine.dispose()
 
     assert isinstance(result, str) and len(result) > 0
 
@@ -109,5 +111,7 @@ async def test_database_session():
             result = (await session.execute(text("SELECT 1"))).scalar()
     except Exception:
         pytest.skip("PostgreSQL сервер не запущен или не настроен локально")
+    finally:
+        await engine.dispose()
 
     assert result == 1
