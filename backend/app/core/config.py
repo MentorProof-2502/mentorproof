@@ -1,0 +1,59 @@
+from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_PROJECT_ROOT = _BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(_PROJECT_ROOT / ".env", _BACKEND_DIR / ".env", ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    POSTGRES_USER: str | None = None
+    POSTGRES_PASSWORD: str | None = None
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = Field(default=5432, ge=1, le=65535)
+    POSTGRES_DB: str | None = None
+
+    DATABASE_URL: str | None = None
+
+    DB_POOL_SIZE: int = Field(default=10, ge=1)
+    DB_MAX_OVERFLOW: int = Field(default=20, ge=0)
+    DB_POOL_TIMEOUT: int = Field(default=30, ge=1)
+    DB_POOL_RECYCLE: int = Field(default=1800, ge=1)
+    DB_POOL_PRE_PING: bool = True
+
+    @model_validator(mode="after")
+    def validate_db_config(self) -> "Settings":
+        if not self.DATABASE_URL and not all(
+            [self.POSTGRES_USER, self.POSTGRES_PASSWORD, self.POSTGRES_DB]
+        ):
+            raise ValueError(
+                "Необходимо задать в .env либо DATABASE_URL, либо "
+                "POSTGRES_USER, POSTGRES_PASSWORD и POSTGRES_DB."
+            )
+        return self
+
+    @property
+    def ASYNC_DATABASE_URL(self) -> str:
+        if self.DATABASE_URL:
+            url = make_url(self.DATABASE_URL)
+            return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD,
+            host=self.POSTGRES_HOST,
+            port=self.POSTGRES_PORT,
+            database=self.POSTGRES_DB,
+        ).render_as_string(hide_password=False)
+
+
+settings = Settings()
