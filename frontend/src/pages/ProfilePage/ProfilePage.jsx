@@ -77,8 +77,6 @@ function ProfilePage({ isOwnProfile = true }) {
             <p>{isOwnProfile ? "ЛИЧНЫЙ ПРОФИЛЬ" : "УЧАСТНИК ПЛАТФОРМЫ"}</p>
             <h1 id="profile-name">{profile.displayName}</h1>
             <div className="profile-meta">
-              <span>{profile.role}</span>
-              <span aria-hidden="true">•</span>
               <span>{profile.location}</span>
             </div>
           </div>
@@ -159,7 +157,6 @@ function ProfilePage({ isOwnProfile = true }) {
           <aside className="profile-sidebar" aria-label="Репутация профиля">
             <section className="profile-card reputation-card">
               <p className="sidebar-label">SOFT SKILLS</p>
-              <strong>Коммуникация</strong>
               <Rating value={profile.softSkills.averageScore} />
               <small>На основе {profile.softSkills.reviewsCount} отзывов после занятий</small>
             </section>

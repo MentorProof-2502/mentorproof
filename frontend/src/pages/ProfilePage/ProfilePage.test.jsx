@@ -5,13 +5,14 @@ import ProfilePage from "./ProfilePage.jsx";
 afterEach(cleanup);
 
 describe("ProfilePage", () => {
-  it("показывает профиль, три вида репутации и допустимую роль", () => {
+  it("показывает профиль без постоянной роли и три вида репутации", () => {
     render(<ProfilePage />);
 
     expect(screen.getByRole("heading", { name: "Александра Петрова" })).toBeInTheDocument();
-    expect(screen.getByText("Ментор")).toBeInTheDocument();
+    expect(screen.queryByText("Ментор")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Навыки и оценки" })).toBeInTheDocument();
     expect(screen.getByText("SOFT SKILLS")).toBeInTheDocument();
+    expect(screen.queryByText("Коммуникация")).not.toBeInTheDocument();
     expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
   });
 
