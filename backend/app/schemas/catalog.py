@@ -11,6 +11,7 @@ class CategoryResponse(BaseModel):
     id: UUID
     name: str
     description: str | None
+    parentId: UUID | None = None
 
 
 class SkillCategoryResponse(BaseModel):
