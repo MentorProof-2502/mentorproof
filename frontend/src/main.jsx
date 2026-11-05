@@ -4,10 +4,11 @@ import AuthApp from "./AuthApp.jsx";
 import ProfilePage from "./pages/ProfilePage/ProfilePage.jsx";
 import "./reset.css";
 
-const isProfilePage = window.location.pathname === "/profile";
+const isOwnProfile = window.location.pathname === "/profile";
+const isPublicProfile = window.location.pathname.startsWith("/users/");
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    {isProfilePage ? <ProfilePage /> : <AuthApp />}
+    {isOwnProfile || isPublicProfile ? <ProfilePage isOwnProfile={isOwnProfile} /> : <AuthApp />}
   </StrictMode>
 );

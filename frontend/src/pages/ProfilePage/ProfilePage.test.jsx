@@ -5,20 +5,29 @@ import ProfilePage from "./ProfilePage.jsx";
 afterEach(cleanup);
 
 describe("ProfilePage", () => {
-  it("показывает временные данные пользователя и его навыки", () => {
+  it("показывает профиль, три вида репутации и допустимую роль", () => {
     render(<ProfilePage />);
 
     expect(screen.getByRole("heading", { name: "Александра Петрова" })).toBeInTheDocument();
-    expect(screen.getByText(/Помогаю начинающим разработчикам/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Навыки" })).toBeInTheDocument();
-    expect(screen.getByText("React")).toBeInTheDocument();
-    expect(screen.getByText("JavaScript")).toBeInTheDocument();
+    expect(screen.getByText("Ментор")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Навыки и оценки" })).toBeInTheDocument();
+    expect(screen.getByText("SOFT SKILLS")).toBeInTheDocument();
+    expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
   });
 
-  it("обрабатывает нажатие на кнопку редактирования", () => {
+  it("редактирует личные данные в демонстрационном режиме", () => {
     render(<ProfilePage />);
     fireEvent.click(screen.getByRole("button", { name: "Редактировать профиль" }));
+    fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Алекс Петров" } });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(screen.getByRole("heading", { name: "Алекс Петров" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены");
+  });
 
-    expect(screen.getByRole("status")).toHaveTextContent("Редактирование профиля будет подключено");
+  it("не показывает редактирование в публичном профиле", () => {
+    render(<ProfilePage isOwnProfile={false} />);
+    expect(screen.queryByRole("button", { name: "Редактировать профиль" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Предложить занятие" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Написать" })).toBeInTheDocument();
   });
 });
