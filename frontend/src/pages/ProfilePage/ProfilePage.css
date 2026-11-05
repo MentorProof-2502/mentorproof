@@ -172,7 +172,6 @@
 .skill-main { display: grid; gap: 5px; }
 .skill-list small { color: var(--profile-muted); }
 .verified-skill { padding: 7px 10px; border-radius: 999px; background: var(--profile-green-soft); color: var(--profile-green); font-size: 11px; font-weight: 750; }
-.unverified-skill { padding: 7px 10px; border-radius: 999px; background: #f1f0eb; color: var(--profile-muted); font-size: 11px; font-weight: 750; }
 .rating-value { color: var(--profile-muted); font-size: 12px; }
 .rating-value b { color: #a66f24; font-size: 17px; }
 .no-rating { color: var(--profile-muted); font-size: 12px; }
@@ -216,7 +215,7 @@
   .profile-grid { grid-template-columns: 1fr; }
   .profile-sidebar { grid-template-columns: 1fr 1fr; }
   .skill-list li { grid-template-columns: auto 1fr auto; padding: 12px 0; }
-  .verified-skill, .unverified-skill { grid-column: 3; grid-row: 1 / span 2; }
+  .verified-skill { grid-column: 3; grid-row: 1 / span 2; }
 }
 
 @media (max-width: 620px) {
@@ -232,7 +231,7 @@
   .public-profile-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .about-card, .skills-card { padding: 23px 20px; }
   .skill-list li { grid-template-columns: auto 1fr; padding: 12px 0; }
-  .verified-skill, .unverified-skill { grid-column: 2; grid-row: auto; width: fit-content; }
+  .verified-skill { grid-column: 2; grid-row: auto; width: fit-content; }
   .profile-sidebar { grid-template-columns: 1fr; }
   .edit-fields { grid-template-columns: 1fr; }
   .wide-field { grid-column: auto; }

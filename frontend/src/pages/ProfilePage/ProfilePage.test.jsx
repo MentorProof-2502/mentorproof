@@ -13,6 +13,7 @@ describe("ProfilePage", () => {
     expect(screen.getByRole("heading", { name: "Навыки и оценки" })).toBeInTheDocument();
     expect(screen.getByText("SOFT SKILLS")).toBeInTheDocument();
     expect(screen.queryByText("Коммуникация")).not.toBeInTheDocument();
+    expect(screen.queryByText("Не подтверждено экспертом")).not.toBeInTheDocument();
     expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
     expect(screen.getByText("Общая статистика")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();

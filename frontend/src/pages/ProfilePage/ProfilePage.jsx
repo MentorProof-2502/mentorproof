@@ -135,9 +135,9 @@ function ProfilePage({ isOwnProfile = true }) {
                       <strong>{skill.name}</strong>
                       <Rating value={skill.averageScore} />
                     </div>
-                    <span className={skill.isExpertVerified ? "verified-skill" : "unverified-skill"}>
-                      {skill.isExpertVerified ? "Подтверждено экспертом" : "Не подтверждено экспертом"}
-                    </span>
+                    {skill.isExpertVerified && (
+                      <span className="verified-skill">Подтверждено экспертом</span>
+                    )}
                   </li>
                 ))}
               </ul>
