@@ -42,9 +42,9 @@ function ProfilePage({ isOwnProfile = true }) {
   return (
     <div className="profile-page">
       <header className="profile-header">
-        <a className="profile-brand" href="/" aria-label="repka — на главную">
+        <a className="profile-brand" href="/" aria-label="Репка — на главную">
           <span aria-hidden="true">Р</span>
-          <strong>repka</strong>
+          <strong>Репка</strong>
         </a>
         <nav aria-label="Основная навигация">
           <a href="/">Главная</a>
@@ -136,7 +136,7 @@ function ProfilePage({ isOwnProfile = true }) {
                       <Rating value={skill.averageScore} />
                     </div>
                     <span className={skill.isExpertVerified ? "verified-skill" : "unverified-skill"}>
-                      {skill.isExpertVerified ? "Подтверждено экспертом" : "Не подтверждено"}
+                      {skill.isExpertVerified ? "Подтверждено экспертом" : "Не подтверждено экспертом"}
                     </span>
                   </li>
                 ))}
@@ -170,7 +170,7 @@ function ProfilePage({ isOwnProfile = true }) {
       </main>
 
       <footer className="profile-footer">
-        <span>© 2026 repka</span>
+        <span>© 2026 Репка</span>
         <span>Знания становятся ценнее, когда ими делятся.</span>
       </footer>
     </div>
