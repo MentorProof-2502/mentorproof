@@ -5,19 +5,22 @@ import Header from "../../components/layout/Header.jsx";
 import PostCard from "../../components/PostCard/PostCard.jsx";
 import Icon from "../../components/ui/Icon.jsx";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
-import { categories, popularSkills, posts } from "../../mocks/posts.js";
+import { categories, posts, skills } from "../../mocks/posts.js";
 import "./MainPage.css";
 
-const upcomingSessions = [
-  { day: "12", month: "НОЯ", title: "Разбор UX-кейса", mentor: "с Марией Лебедевой", time: "18:30" },
-  { day: "14", month: "НОЯ", title: "Практика английского", mentor: "с Алиной Соколовой", time: "12:00" },
-];
+const demoUser = { displayName: "Александра Петрова", initials: "АП" };
+const PAGE_SIZE = 3;
 
 function MainPage() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
+  const [activeSkill, setActiveSkill] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [currentUser, setCurrentUser] = useState(() => (
+    window.localStorage.getItem("repka-demo-auth") === "true" ? demoUser : null
+  ));
   const debouncedQuery = useDebouncedValue(query);
 
   useEffect(() => {
@@ -48,17 +51,35 @@ function MainPage() {
 
     return posts.filter((post) => {
       const matchesCategory = activeCategory === "all" || post.categoryId === activeCategory;
+      const matchesSkill = activeSkill === "all" || post.skillId === activeSkill;
       const searchableText = [post.title, post.excerpt, post.category, post.skill, post.author]
         .join(" ")
         .toLowerCase();
-      return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery));
+      return matchesCategory && matchesSkill && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
-  }, [activeCategory, debouncedQuery]);
+  }, [activeCategory, activeSkill, debouncedQuery]);
+
+  const visiblePosts = filteredPosts.slice(0, visibleCount);
 
   function selectCategory(categoryId) {
     setIsLoading(true);
     setActiveCategory(categoryId);
+    setVisibleCount(PAGE_SIZE);
     window.setTimeout(() => setIsLoading(false), 260);
+  }
+
+  function selectSkill(skillId) {
+    setIsLoading(true);
+    setActiveSkill(skillId);
+    setVisibleCount(PAGE_SIZE);
+    window.setTimeout(() => setIsLoading(false), 260);
+  }
+
+  function resetFilters() {
+    setQuery("");
+    setActiveCategory("all");
+    setActiveSkill("all");
+    setVisibleCount(PAGE_SIZE);
   }
 
   function showIntegrationNotice(message) {
@@ -67,7 +88,13 @@ function MainPage() {
 
   return (
     <div className="main-page">
-      <Header />
+      <Header
+        user={currentUser}
+        onLogout={() => {
+          window.localStorage.removeItem("repka-demo-auth");
+          setCurrentUser(null);
+        }}
+      />
 
       <main>
         <div className="page-container">
@@ -82,7 +109,11 @@ function MainPage() {
               <button
                 className="create-post-button"
                 type="button"
-                onClick={() => showIntegrationNotice("Форма создания публикации подключается отдельным PR.")}
+                onClick={() => showIntegrationNotice(
+                  currentUser
+                    ? "Форма создания публикации подключается из задачи FRONTEND-5."
+                    : "Войдите, чтобы создать публикацию.",
+                )}
               >
                 <span>+</span> Задать вопрос
               </button>
@@ -106,67 +137,57 @@ function MainPage() {
                     </div>
                   ))
                 ) : filteredPosts.length > 0 ? (
-                  filteredPosts.map((post) => (
+                  visiblePosts.map((post) => (
                     <PostCard
                       key={post.id}
                       post={post}
-                      onOpen={(selectedPost) => showIntegrationNotice(
-                        `Страница «${selectedPost.title}» появится в задаче FRONTEND-6.`,
-                      )}
+                      onContact={(selectedPost) => showIntegrationNotice(`Сообщение для ${selectedPost.author} будет доступно после подключения личных сообщений.`)}
                     />
                   ))
                 ) : (
                   <div className="empty-feed">
                     <span><Icon name="search" size={28} /></span>
-                    <h3>По вашему запросу пока ничего нет</h3>
+                    <h3>Публикаций по выбранным фильтрам пока нет</h3>
                     <p>Попробуйте изменить формулировку или посмотреть публикации во всех хабах.</p>
                     <button
                       type="button"
-                      onClick={() => {
-                        setQuery("");
-                        selectCategory("all");
-                      }}
+                      onClick={resetFilters}
                     >
                       Сбросить фильтры
                     </button>
                   </div>
                 )}
+                {!isLoading && visibleCount < filteredPosts.length && (
+                  <button className="load-more-button" type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+                    Показать ещё
+                  </button>
+                )}
               </div>
 
               <aside className="feed-sidebar" aria-label="Дополнительная информация">
-                <section className="side-card sessions-card">
-                  <div className="side-card-title">
-                    <div><span className="side-icon violet"><Icon name="book" size={18} /></span><h3>Ближайшие занятия</h3></div>
-                    <button type="button">Все</button>
-                  </div>
-                  {upcomingSessions.map((session) => (
-                    <article className="session-row" key={session.title}>
-                      <time><b>{session.day}</b><span>{session.month}</span></time>
-                      <div><strong>{session.title}</strong><small>{session.mentor}</small></div>
-                      <span>{session.time}</span>
-                    </article>
-                  ))}
-                </section>
-
                 <section className="side-card skills-card">
                   <div className="side-card-title">
-                    <div><span className="side-icon mint"><Icon name="compass" size={18} /></span><h3>Популярные навыки</h3></div>
+                    <div><span className="side-icon mint"><Icon name="compass" size={18} /></span><h3>Фильтр по навыкам</h3></div>
                   </div>
                   <div className="skill-cloud">
-                    {popularSkills.map((skill) => (
-                      <button key={skill} type="button" onClick={() => setQuery(skill)}>{skill}</button>
+                    {skills.map((skill) => (
+                      <button
+                        key={skill.id}
+                        className={activeSkill === skill.id ? "active" : undefined}
+                        type="button"
+                        onClick={() => selectSkill(skill.id)}
+                      >
+                        {skill.name}
+                      </button>
                     ))}
                   </div>
                 </section>
 
-                <section className="community-card">
-                  <span className="community-mark"><Icon name="users" size={24} /></span>
-                  <p className="section-kicker">СООБЩЕСТВО НЕДЕЛИ</p>
-                  <h3>Дизайн и продукт</h3>
-                  <p>1 248 участников обсуждают исследования, интерфейсы и продуктовые решения.</p>
-                  <button type="button" onClick={() => selectCategory("design")}>
-                    Открыть хаб <Icon name="arrow" size={17} />
-                  </button>
+                <section className="feed-info-card">
+                  <span><Icon name="spark" size={21} /></span>
+                  <p className="section-kicker">УМНАЯ ЛЕНТА</p>
+                  <h3>Найдите нужный опыт</h3>
+                  <p>Сочетайте хаб, навык и поисковый запрос. Все фильтры работают вместе.</p>
                 </section>
               </aside>
             </div>
@@ -188,7 +209,7 @@ function MainPage() {
 
       <footer className="site-footer">
         <div className="page-container">
-          <span>© 2026 MentorProof</span>
+          <span>© 2026 repka</span>
           <span>Учиться вместе. Расти на практике.</span>
         </div>
       </footer>

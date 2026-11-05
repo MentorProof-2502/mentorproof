@@ -2,20 +2,22 @@ export const categories = [
   { id: "all", name: "Все хабы" },
   { id: "programming", name: "Программирование" },
   { id: "design", name: "Дизайн" },
-  { id: "languages", name: "Языки" },
-  { id: "analytics", name: "Аналитика" },
+  { id: "languages", name: "Иностранные языки" },
+  { id: "analytics", name: "Аналитика данных" },
   { id: "math", name: "Математика" },
 ];
 
 export const posts = [
   {
     id: "post-ux-interview",
+    authorId: "user-ksenia",
     categoryId: "design",
     category: "Дизайн",
+    skillId: "ux-research",
     skill: "UX-исследования",
     author: "Ксения Миронова",
     initials: "КМ",
-    role: "Продуктовый дизайнер",
+    accountRole: "Ментор",
     time: "2 часа назад",
     title: "Как вы проводите первые 15 минут UX-интервью?",
     excerpt:
@@ -25,12 +27,14 @@ export const posts = [
   },
   {
     id: "post-js-closures",
+    authorId: "user-roman",
     categoryId: "programming",
     category: "Программирование",
+    skillId: "javascript",
     skill: "JavaScript",
     author: "Роман Белый",
     initials: "РБ",
-    role: "Frontend-разработчик",
+    accountRole: "Ученик",
     time: "4 часа назад",
     title: "Разобрался с замыканиями в JavaScript — делюсь",
     excerpt:
@@ -40,12 +44,14 @@ export const posts = [
   },
   {
     id: "post-english-practice",
+    authorId: "user-alina",
     categoryId: "languages",
-    category: "Языки",
+    category: "Иностранные языки",
+    skillId: "spoken-english",
     skill: "Разговорный английский",
     author: "Алина Соколова",
     initials: "АС",
-    role: "Преподаватель английского",
+    accountRole: "Ментор",
     time: "вчера",
     title: "Ищу партнёра для короткой разговорной практики",
     excerpt:
@@ -55,12 +61,14 @@ export const posts = [
   },
   {
     id: "post-sql-first-query",
+    authorId: "user-ilya",
     categoryId: "analytics",
-    category: "Аналитика",
+    category: "Аналитика данных",
+    skillId: "sql",
     skill: "SQL",
     author: "Илья Морозов",
     initials: "ИМ",
-    role: "Аналитик данных",
+    accountRole: "Ученик",
     time: "вчера",
     title: "Почему LEFT JOIN иногда увеличивает число строк?",
     excerpt:
@@ -70,12 +78,14 @@ export const posts = [
   },
   {
     id: "post-linear-algebra",
+    authorId: "user-sofia",
     categoryId: "math",
     category: "Математика",
+    skillId: "linear-algebra",
     skill: "Линейная алгебра",
     author: "Софья Левина",
     initials: "СЛ",
-    role: "Студентка",
+    accountRole: "Ученик",
     time: "2 дня назад",
     title: "Хочу понять собственные векторы без заучивания",
     excerpt:
@@ -85,4 +95,11 @@ export const posts = [
   },
 ];
 
-export const popularSkills = ["Python", "Figma", "Английский", "SQL", "Алгоритмы"];
+export const skills = [
+  { id: "all", name: "Все навыки" },
+  { id: "javascript", name: "JavaScript" },
+  { id: "ux-research", name: "UX-исследования" },
+  { id: "spoken-english", name: "Разговорный английский" },
+  { id: "sql", name: "SQL" },
+  { id: "linear-algebra", name: "Линейная алгебра" },
+];

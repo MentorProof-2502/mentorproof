@@ -4,13 +4,13 @@ function HeroSearch({ query, onQueryChange }) {
   return (
     <section className="hero-section" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <p className="section-kicker">СООБЩЕСТВО, ГДЕ ЗНАНИЯ РАБОТАЮТ</p>
+        <p className="section-kicker">ПЛАТФОРМА, ГДЕ ЗНАНИЯ РАБОТАЮТ</p>
         <h1 id="hero-title">
           Найдите ответ.<br />
           <span>Поделитесь опытом.</span>
         </h1>
         <p className="hero-description">
-          MentorProof объединяет людей, которые готовы учиться друг у друга,
+          repka объединяет людей, которые готовы учиться друг у друга,
           обсуждать реальные задачи и превращать знания в подтверждённый опыт.
         </p>
 
@@ -32,14 +32,14 @@ function HeroSearch({ query, onQueryChange }) {
         <div className="orbit orbit-two" />
         <div className="hero-card card-question">
           <span className="mini-avatar tone-clay">КМ</span>
-          <div><b>Есть вопрос?</b><small>Сообщество рядом</small></div>
+          <div><b>Есть вопрос?</b><small>Участники рядом</small></div>
         </div>
         <div className="hero-card card-skill">
           <span className="visual-icon"><Icon name="spark" size={21} /></span>
           <div><b>+1 навык</b><small>через практику</small></div>
         </div>
         <div className="hero-core">
-          <span>M</span>
+          <span>Р</span>
           <small>ЗНАНИЯ<br />В ДВИЖЕНИИ</small>
         </div>
       </div>
