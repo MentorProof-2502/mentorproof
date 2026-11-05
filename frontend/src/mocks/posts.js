@@ -17,7 +17,6 @@ export const posts = [
     skill: "UX-исследования",
     author: "Ксения Миронова",
     initials: "КМ",
-    accountRole: "Ментор",
     time: "2 часа назад",
     title: "Как вы проводите первые 15 минут UX-интервью?",
     excerpt:
@@ -34,7 +33,6 @@ export const posts = [
     skill: "JavaScript",
     author: "Роман Белый",
     initials: "РБ",
-    accountRole: "Ученик",
     time: "4 часа назад",
     title: "Разобрался с замыканиями в JavaScript — делюсь",
     excerpt:
@@ -51,7 +49,6 @@ export const posts = [
     skill: "Разговорный английский",
     author: "Алина Соколова",
     initials: "АС",
-    accountRole: "Ментор",
     time: "вчера",
     title: "Ищу партнёра для короткой разговорной практики",
     excerpt:
@@ -68,7 +65,6 @@ export const posts = [
     skill: "SQL",
     author: "Илья Морозов",
     initials: "ИМ",
-    accountRole: "Ученик",
     time: "вчера",
     title: "Почему LEFT JOIN иногда увеличивает число строк?",
     excerpt:
@@ -85,7 +81,6 @@ export const posts = [
     skill: "Линейная алгебра",
     author: "Софья Левина",
     initials: "СЛ",
-    accountRole: "Ученик",
     time: "2 дня назад",
     title: "Хочу понять собственные векторы без заучивания",
     excerpt:

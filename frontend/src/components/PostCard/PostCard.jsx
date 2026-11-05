@@ -8,7 +8,7 @@ function PostCard({ post, onContact }) {
         <Link className={`post-avatar tone-${post.tone}`} to={`/users/${post.authorId}`} aria-label={`Профиль ${post.author}`}>{post.initials}</Link>
         <div className="post-author-copy">
           <Link to={`/users/${post.authorId}`}>{post.author}</Link>
-          <span>{post.accountRole} · {post.time}</span>
+          <span>{post.time}</span>
         </div>
         <button className="more-button" type="button" aria-label={`Меню публикации ${post.title}`}>
           <span /> <span /> <span />

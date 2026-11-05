@@ -185,8 +185,8 @@ function MainPage() {
 
                 <section className="feed-info-card">
                   <span><Icon name="spark" size={21} /></span>
-                  <p className="section-kicker">УМНАЯ ЛЕНТА</p>
-                  <h3>Найдите нужный опыт</h3>
+                  <p className="section-kicker">ФИЛЬТРЫ ЛЕНТЫ</p>
+                  <h3>Уточните выдачу</h3>
                   <p>Сочетайте хаб, навык и поисковый запрос. Все фильтры работают вместе.</p>
                 </section>
               </aside>

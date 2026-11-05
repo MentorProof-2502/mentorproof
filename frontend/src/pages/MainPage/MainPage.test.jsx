@@ -21,6 +21,8 @@ describe("MainPage", () => {
     renderMainPage();
 
     expect(await screen.findByText("Как вы проводите первые 15 минут UX-интервью?")).toBeInTheDocument();
+    expect(screen.queryByText("Ментор")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ученик")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Программирование" }));
 
     expect(await screen.findByText("Разобрался с замыканиями в JavaScript — делюсь")).toBeInTheDocument();
