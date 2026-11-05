@@ -5,9 +5,9 @@ function Header({ user, onLogout }) {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link className="site-brand" to="/" aria-label="repka — главная">
+        <Link className="site-brand" to="/" aria-label="Репка — главная">
           <span className="site-brand-mark">Р</span>
-          <span>repka</span>
+          <span>Репка</span>
         </Link>
 
         <nav className="desktop-nav" aria-label="Основная навигация">

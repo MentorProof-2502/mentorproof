@@ -209,7 +209,7 @@ function MainPage() {
 
       <footer className="site-footer">
         <div className="page-container">
-          <span>© 2026 repka</span>
+          <span>© 2026 Репка</span>
           <span>Учиться вместе. Расти на практике.</span>
         </div>
       </footer>

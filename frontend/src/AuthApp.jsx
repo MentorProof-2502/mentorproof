@@ -76,11 +76,11 @@ function AuthApp({ initialMode = "login" }) {
 
   return (
     <main className="auth-page">
-      <section className="auth-shell" aria-label="Авторизация repka">
+      <section className="auth-shell" aria-label="Авторизация Репка">
         <aside className="auth-intro">
-          <a className="brand" href="/" aria-label="repka — на главную">
+          <a className="brand" href="/" aria-label="Репка — на главную">
             <span className="brand-mark" aria-hidden="true">Р</span>
-            <span>repka</span>
+            <span>Репка</span>
           </a>
 
           <div className="intro-copy">
