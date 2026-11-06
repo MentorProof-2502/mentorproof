@@ -76,11 +76,11 @@ function AuthApp() {
 
   return (
     <main className="auth-page">
-      <section className="auth-shell" aria-label="Авторизация MentorProof">
+      <section className="auth-shell" aria-label="Авторизация Репка">
         <aside className="auth-intro">
-          <a className="brand" href="/" aria-label="MentorProof — на главную">
-            <span className="brand-mark" aria-hidden="true">M</span>
-            <span>MentorProof</span>
+          <a className="brand" href="/" aria-label="Репка — на главную">
+            <span className="brand-mark" aria-hidden="true">Р</span>
+            <span>Репка</span>
           </a>
 
           <div className="intro-copy">
