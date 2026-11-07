@@ -44,8 +44,10 @@ if not (_test_url.database or "").endswith("_test"):
 TEST_DATABASE_URL = _test_url.render_as_string(hide_password=False)
 
 # Приложение должно подключаться к тестовой БД, а не к БД из .env.
-# Переменные окружения имеют приоритет над .env в pydantic-settings.
+# Обновляем и переменную окружения, и уже созданный синглтон settings
+# до импорта app.core.database, чтобы глобальный engine смотрел на тестовую БД.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+_base_settings.DATABASE_URL = TEST_DATABASE_URL
 
 from fastapi.testclient import TestClient  # noqa: E402
 
