@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import heroImage from "./assets/hero.png";
+import SiteHeader from "./components/SiteHeader/SiteHeader.jsx";
 import "./auth.css";
 
 const initialValues = {
@@ -75,149 +75,173 @@ function AuthApp() {
   };
 
   return (
-    <main className="auth-page">
-      <section className="auth-shell" aria-label="Авторизация Репка">
-        <aside className="auth-intro">
-          <a className="brand" href="/" aria-label="Репка — на главную">
-            <span className="brand-mark" aria-hidden="true">Р</span>
-            <span>Репка</span>
-          </a>
+    <div className="auth-page">
+      <SiteHeader>
+        <p className="mode-hint">
+          {isRegister ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}{" "}
+          <button type="button" className="text-button" onClick={switchMode}>
+            {isRegister ? "Войти" : "Создать аккаунт"}
+          </button>
+        </p>
+      </SiteHeader>
 
-          <div className="intro-copy">
-            <p className="eyebrow">ПЛАТФОРМА ВЗАИМНОГО ОБУЧЕНИЯ</p>
-            <h1>Учиться — вместе.<br />Расти — на практике.</h1>
-            <p>
-              Находите людей с нужными навыками, проводите занятия и подтверждайте
-              опыт реальными результатами.
-            </p>
-          </div>
-
-          <img className="hero-art" src={heroImage} alt="" />
-          <p className="intro-note">Знания становятся ценнее, когда ими делятся.</p>
-        </aside>
-
-        <section className="auth-panel" aria-labelledby={formTitleId}>
-          <div className="mode-hint">
-            <span>{isRegister ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}</span>
-            <button className="text-button" type="button" onClick={switchMode}>
-              {isRegister ? "Войти" : "Создать аккаунт"}
-            </button>
-          </div>
-
-          <div className="form-heading">
-            <p className="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
-            <h2 id={formTitleId}>{isRegister ? "Начнём с знакомства" : "С возвращением"}</h2>
-            <p>
-              {isRegister
-                ? "Создайте аккаунт, чтобы задавать вопросы и договариваться о занятиях."
-                : "Введите данные, указанные при регистрации."}
-            </p>
-          </div>
-
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {isRegister && (
-              <div className="field">
-                <label htmlFor="displayName">Имя или псевдоним</label>
-                <input
-                  id="displayName"
-                  name="displayName"
-                  type="text"
-                  autoComplete="name"
-                  maxLength={50}
-                  placeholder="Как к вам обращаться?"
-                  value={values.displayName}
-                  onChange={updateValue}
-                  aria-invalid={Boolean(errors.displayName)}
-                  aria-describedby={errors.displayName ? "displayName-error" : undefined}
-                />
-                {errors.displayName && (
-                  <p className="field-error" id="displayName-error" role="alert">
-                    {errors.displayName}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="name@example.com"
-                value={values.email}
-                onChange={updateValue}
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? "email-error" : undefined}
-              />
-              {errors.email && (
-                <p className="field-error" id="email-error" role="alert">{errors.email}</p>
-              )}
+      <main className="auth-main">
+        <section className="auth-shell" aria-label="Авторизация Репка">
+          <aside className="auth-intro">
+            <p className="intro-tag">Сообщество взаимного обучения</p>
+            <div className="intro-copy">
+              <h1>
+                {isRegister ? "Не знать — нормально. Разбираться вместе — лучше." : "Учиться — вместе. Расти — на практике."}
+              </h1>
+              <p>
+                {isRegister
+                  ? "Реальные вопросы, личные занятия и навыки, за которыми стоит практика."
+                  : "Находите людей с нужными навыками, проводите занятия и подтверждайте опыт реальными результатами."}
+              </p>
             </div>
 
-            <div className="field">
-              <label htmlFor="password">Пароль</label>
-              <div className="password-field">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={isRegister ? "new-password" : "current-password"}
-                  minLength={8}
-                  maxLength={128}
-                  placeholder="От 8 символов"
-                  value={values.password}
-                  onChange={updateValue}
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? "password-error" : "password-hint"}
-                />
-                <button
-                  className="password-toggle"
-                  type="button"
-                  onClick={() => setShowPassword((current) => !current)}
-                  aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-                >
-                  {showPassword ? "Скрыть" : "Показать"}
-                </button>
-              </div>
-              {!errors.password && isRegister && (
-                <p className="field-hint" id="password-hint">От 8 до 128 символов</p>
-              )}
-              {errors.password && (
-                <p className="field-error" id="password-error" role="alert">{errors.password}</p>
-              )}
+            <div className="intro-photo-placeholder" aria-label="Место для фотографии занятий">
+              <span>Фотография сообщества</span>
             </div>
 
-            {isRegister && (
-              <div className="terms-block">
-                <label className="checkbox-label">
+            <ul className="intro-benefits">
+              <li>Спросить<br />без неловкости</li>
+              <li>Потренироваться<br />на своей задаче</li>
+              <li>Подтвердить<br />конкретный навык</li>
+            </ul>
+          </aside>
+
+          <section className="auth-panel" aria-labelledby={formTitleId}>
+            <div className="form-heading">
+              <p className="eyebrow">{isRegister ? "ПЕРВЫЙ ШАГ / АККАУНТ" : "ЛИЧНЫЙ КАБИНЕТ"}</p>
+              <h2 id={formTitleId}>{isRegister ? "Начнём с знакомства" : "С возвращением"}</h2>
+              <p>
+                {isRegister
+                  ? "Создайте аккаунт, чтобы задавать вопросы, общаться и договариваться о занятиях."
+                  : "Введите данные, указанные при регистрации."}
+              </p>
+            </div>
+
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+              {isRegister && (
+                <div className="field">
+                  <label htmlFor="displayName">Имя или псевдоним</label>
                   <input
-                    name="acceptedTerms"
-                    type="checkbox"
-                    checked={values.acceptedTerms}
+                    id="displayName"
+                    name="displayName"
+                    type="text"
+                    autoComplete="name"
+                    maxLength={50}
+                    placeholder="Как к вам обращаться?"
+                    value={values.displayName}
                     onChange={updateValue}
-                    aria-invalid={Boolean(errors.acceptedTerms)}
-                    aria-describedby={errors.acceptedTerms ? "terms-error" : undefined}
+                    aria-invalid={Boolean(errors.displayName)}
+                    aria-describedby={errors.displayName ? "displayName-error" : undefined}
                   />
-                  <span>Я принимаю условия использования и политику конфиденциальности</span>
-                </label>
-                {errors.acceptedTerms && (
-                  <p className="field-error" id="terms-error" role="alert">
-                    {errors.acceptedTerms}
-                  </p>
+                  {errors.displayName && (
+                    <p className="field-error" id="displayName-error" role="alert">
+                      {errors.displayName}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="field">
+                <label htmlFor="email">Email</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={values.email}
+                  onChange={updateValue}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                />
+                {errors.email && (
+                  <p className="field-error" id="email-error" role="alert">{errors.email}</p>
                 )}
               </div>
-            )}
 
-            <button className="primary-button" type="submit">
-              {isRegister ? "Зарегистрироваться" : "Войти"}
-            </button>
-            {message && <p className="form-message" role="status">{message}</p>}
-          </form>
+              <div className="field">
+                <label htmlFor="password">Пароль</label>
+                <div className="password-field">
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={isRegister ? "new-password" : "current-password"}
+                    minLength={8}
+                    maxLength={128}
+                    placeholder="От 8 символов"
+                    value={values.password}
+                    onChange={updateValue}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "password-error" : "password-hint"}
+                  />
+                  <button
+                    className="password-toggle"
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+                  >
+                    {showPassword ? "Скрыть" : "Показать"}
+                  </button>
+                </div>
+                {!errors.password && isRegister && (
+                  <p className="field-hint" id="password-hint">От 8 до 128 символов</p>
+                )}
+                {errors.password && (
+                  <p className="field-error" id="password-error" role="alert">{errors.password}</p>
+                )}
+              </div>
+
+              {isRegister && (
+                <div className="terms-block">
+                  <label className="checkbox-label">
+                    <input
+                      name="acceptedTerms"
+                      type="checkbox"
+                      checked={values.acceptedTerms}
+                      onChange={updateValue}
+                      aria-invalid={Boolean(errors.acceptedTerms)}
+                      aria-describedby={errors.acceptedTerms ? "terms-error" : undefined}
+                    />
+                    <span>Я принимаю условия Пользовательского соглашения и подтверждаю ознакомление с Политикой конфиденциальности.</span>
+                  </label>
+                  {errors.acceptedTerms && (
+                    <p className="field-error" id="terms-error" role="alert">
+                      {errors.acceptedTerms}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button className="primary-button" type="submit">
+                {isRegister ? "Зарегистрироваться" : "Войти"}
+                {isRegister && <span aria-hidden="true">→</span>}
+              </button>
+              {isRegister && (
+                <aside className="email-confirmation">
+                  <strong>✉&nbsp; Затем подтвердите email</strong>
+                  <span>Отправим ссылку на указанный адрес. Учётная запись станет активной после перехода по ссылке.</span>
+                </aside>
+              )}
+              {message && <p className="form-message" role="status">{message}</p>}
+            </form>
+          </section>
         </section>
-      </section>
-    </main>
+      </main>
+
+      <footer className="auth-footer">
+        <span>© Репка, 2026</span>
+        <nav aria-label="Служебные ссылки">
+          <a href="/">Правила сообщества</a>
+          <a href="/">Помощь с регистрацией ↗</a>
+        </nav>
+      </footer>
+    </div>
   );
 }
 

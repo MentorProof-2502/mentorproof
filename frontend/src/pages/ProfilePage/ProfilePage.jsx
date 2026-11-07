@@ -1,4 +1,6 @@
 import { useState } from "react";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { profile as initialProfile } from "../../mocks/profile.js";
 import "./ProfilePage.css";
 
@@ -41,23 +43,15 @@ function ProfilePage({ isOwnProfile = true }) {
 
   return (
     <div className="profile-page">
-      <header className="profile-header">
-        <a className="profile-brand" href="/" aria-label="Репка — на главную">
-          <span aria-hidden="true">Р</span>
-          <strong>Репка</strong>
-        </a>
-        <nav aria-label="Основная навигация">
-          <a href="/">Главная</a>
-          <a href="/#hubs">Хабы</a>
-          <a href="/profile" aria-current={isOwnProfile ? "page" : undefined}>Профиль</a>
-        </nav>
-        <a className="profile-header-user" href="/profile" aria-label={`Пользователь ${profile.displayName}`}>
-          <span>{profile.initials}</span>
-          <strong>{profile.displayName}</strong>
-        </a>
-      </header>
+      <div className="profile-app-shell">
+        <SiteHeader
+          user={{ displayName: profile.displayName, avatarUrl: profile.avatarUrl }}
+        />
 
-      <main className="profile-main">
+        <div className="profile-app-body">
+          <WorkspaceSidebar activeItem="" />
+          <div className="profile-app-content">
+            <main className="profile-main">
         <div className="profile-breadcrumbs" aria-label="Хлебные крошки">
           <a href="/">Главная</a>
           <span aria-hidden="true">/</span>
@@ -167,12 +161,15 @@ function ProfilePage({ isOwnProfile = true }) {
             {!isOwnProfile && profile.resumeUrl && <a className="resume-link" href={profile.resumeUrl}>Посмотреть резюме кандидата →</a>}
           </aside>
         </div>
-      </main>
+            </main>
 
-      <footer className="profile-footer">
-        <span>© 2026 Репка</span>
-        <span>Знания становятся ценнее, когда ими делятся.</span>
-      </footer>
+            <footer className="profile-footer">
+              <span>© 2026 Репка</span>
+              <span>Знания становятся ценнее, когда ими делятся.</span>
+            </footer>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

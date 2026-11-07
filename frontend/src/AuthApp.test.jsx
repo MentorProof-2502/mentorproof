@@ -10,6 +10,14 @@ function openRegistration() {
 }
 
 describe("AuthApp", () => {
+  it("не показывает рабочее пространство на странице авторизации", () => {
+    render(<AuthApp />);
+
+    expect(
+      screen.queryByRole("complementary", { name: "Рабочее пространство" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("проверяет ограничения регистрации из backend-контракта", () => {
     openRegistration();
     fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Тест" } });
@@ -26,7 +34,7 @@ describe("AuthApp", () => {
     fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Александра" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secure-pass" } });
-    fireEvent.click(screen.getByLabelText(/Я принимаю условия использования/));
+    fireEvent.click(screen.getByLabelText(/Я принимаю условия Пользовательского соглашения/));
     fireEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Демо-режим");

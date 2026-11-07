@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/unbounded";
 import AuthApp from "./AuthApp.jsx";
 import ProfilePage from "./pages/ProfilePage/ProfilePage.jsx";
 import "./reset.css";
