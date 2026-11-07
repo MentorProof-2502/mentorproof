@@ -1,8 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import AuthApp from "./AuthApp";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
 
 function openRegistration() {
   render(<AuthApp />);
@@ -21,7 +25,28 @@ describe("AuthApp", () => {
     expect(screen.getByText("Необходимо принять условия использования")).toBeInTheDocument();
   });
 
-  it("принимает корректно заполненную форму в демонстрационном режиме", () => {
+  it("регистрирует пользователя и сохраняет токены через API", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          user: { id: "u-1", email: "alex@example.com", displayName: "Александра" },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          accessToken: "access-123",
+          refreshToken: "refresh-456",
+          tokenType: "Bearer",
+          expiresIn: 900,
+          user: { id: "u-1", displayName: "Александра" },
+        }),
+      });
+
     openRegistration();
     fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Александра" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "alex@example.com" } });
@@ -29,6 +54,12 @@ describe("AuthApp", () => {
     fireEvent.click(screen.getByLabelText(/Я принимаю условия использования/));
     fireEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Демо-режим");
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Аккаунт создан");
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem("accessToken")).toBe("access-123");
+    expect(localStorage.getItem("refreshToken")).toBe("refresh-456");
   });
 });

@@ -1,8 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ProfilePage from "./ProfilePage.jsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
 
 describe("ProfilePage", () => {
   it("показывает профиль без постоянной роли и три вида репутации", () => {
@@ -21,13 +25,49 @@ describe("ProfilePage", () => {
     expect(screen.queryByText("7 занятий")).not.toBeInTheDocument();
   });
 
-  it("редактирует личные данные в демонстрационном режиме", () => {
+  it("загружает и обновляет профиль через API при наличии токена", async () => {
+    localStorage.setItem("accessToken", "token-123");
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          userId: "u-1",
+          displayName: "Иван Смирнов",
+          avatarUrl: null,
+          bio: "Изучаю Python и FastAPI",
+          location: "Казань",
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          userId: "u-1",
+          displayName: "Алекс Петров",
+          avatarUrl: null,
+          bio: "Изучаю Python и FastAPI",
+          location: "Казань",
+        }),
+      });
+
     render(<ProfilePage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Иван Смирнов" })).toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "Редактировать профиль" }));
     fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Алекс Петров" } });
     fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
-    expect(screen.getByRole("heading", { name: "Алекс Петров" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Алекс Петров" })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Изменения профиля сохранены");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("не показывает редактирование в публичном профиле", () => {

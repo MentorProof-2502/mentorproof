@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { loginUser, registerUser } from "./api/client.js";
 import heroImage from "./assets/hero.png";
 import "./auth.css";
 
@@ -35,11 +36,12 @@ function validateAuthForm(values, isRegister) {
   return errors;
 }
 
-function AuthApp() {
-  const [isRegister, setIsRegister] = useState(false);
+function AuthApp({ initialMode = "login" }) {
+  const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const formTitleId = useId();
 
@@ -61,16 +63,41 @@ function AuthApp() {
     setShowPassword(false);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const nextErrors = validateAuthForm(values, isRegister);
     setErrors(nextErrors);
     setMessage("");
 
-    if (Object.keys(nextErrors).length === 0) {
-      setMessage(
-        "Демо-режим: данные прошли клиентскую проверку. Подключение к API выполняется отдельной задачей.",
-      );
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const email = values.email.trim();
+      const password = values.password;
+
+      if (isRegister) {
+        await registerUser({
+          email,
+          password,
+          displayName: values.displayName.trim(),
+          acceptedTerms: values.acceptedTerms,
+        });
+      }
+
+      await loginUser({ email, password });
+      setMessage(isRegister ? "Аккаунт создан. Переходим в профиль..." : "Вход выполнен. Переходим в профиль...");
+      window.location.assign("/profile");
+    } catch (error) {
+      if (error?.code === "EMAIL_ALREADY_EXISTS") {
+        setErrors((current) => ({ ...current, email: error.message }));
+      } else {
+        setMessage(error?.message || "Не удалось выполнить запрос. Попробуйте позже.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -210,7 +237,7 @@ function AuthApp() {
               </div>
             )}
 
-            <button className="primary-button" type="submit">
+            <button className="primary-button" type="submit" disabled={isSubmitting}>
               {isRegister ? "Зарегистрироваться" : "Войти"}
             </button>
             {message && <p className="form-message" role="status">{message}</p>}
