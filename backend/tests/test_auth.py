@@ -1,26 +1,7 @@
-import pytest
-
-from fastapi.testclient import TestClient
-
-from app.main import app
-from app.repositories.user_repository import user_repository
+"""Тесты API авторизации: регистрация, вход, /me, refresh и logout."""
 
 
-client = TestClient(app)
-
-
-@pytest.fixture(autouse=True)
-def clean_user_repository():
-    user_repository._by_email.clear()
-    user_repository._by_id.clear()
-
-    yield
-
-    user_repository._by_email.clear()
-    user_repository._by_id.clear()
-
-
-def test_register_success():
+def test_register_success(client):
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -41,7 +22,7 @@ def test_register_success():
     assert "password_hash" not in data["user"]
 
 
-def test_register_duplicate_email():
+def test_register_duplicate_email(client):
     user_data = {
         "email": "tester@example.com",
         "password": "StrongPass123",
@@ -64,7 +45,7 @@ def test_register_duplicate_email():
     assert second_response.json()["error"]["code"] == "EMAIL_ALREADY_EXISTS"
 
 
-def test_login_success():
+def test_login_success(client):
     user_data = {
         "email": "login@example.com",
         "password": "StrongPass123",
@@ -96,7 +77,7 @@ def test_login_success():
     assert data["user"]["displayName"] == "Login User"
 
 
-def test_login_wrong_password():
+def test_login_wrong_password(client):
     user_data = {
         "email": "wrongpass@example.com",
         "password": "StrongPass123",
@@ -123,14 +104,14 @@ def test_login_wrong_password():
     assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
 
 
-def test_get_me_without_token():
+def test_get_me_without_token(client):
     response = client.get("/api/v1/auth/me")
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_get_me_success():
+def test_get_me_success(client):
     user_data = {
         "email": "me@example.com",
         "password": "StrongPass123",
@@ -167,7 +148,7 @@ def test_get_me_success():
     assert "password_hash" not in data
 
 
-def test_refresh_success():
+def test_refresh_success(client):
     user_data = {
         "email": "refresh@example.com",
         "password": "StrongPass123",
@@ -201,7 +182,7 @@ def test_refresh_success():
     assert data["expiresIn"] == 900
 
 
-def test_refresh_invalid_token():
+def test_refresh_invalid_token(client):
     response = client.post(
         "/api/v1/auth/refresh",
         json={"refreshToken": "invalid-token"},
@@ -211,7 +192,7 @@ def test_refresh_invalid_token():
     assert response.json()["error"]["code"] == "INVALID_TOKEN"
 
 
-def test_logout_success():
+def test_logout_success(client):
     response = client.post(
         "/api/v1/auth/logout",
         json={},
