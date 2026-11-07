@@ -3,8 +3,13 @@
 import asyncio
 from uuid import UUID
 
+import jwt
+from sqlalchemy.exc import IntegrityError
+
+from app.core.config import settings
 from app.core.errors import AppError
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -26,33 +31,36 @@ from app.schemas.auth import (
 
 async def register_user(data: RegisterRequest) -> UserRecord:
     """Регистрация нового пользователя."""
-    password_hash = await asyncio.to_thread(hash_password, data.password)
-
     if await user_repository.get_by_email(data.email):
         raise AppError(
             409,
             "EMAIL_ALREADY_EXISTS",
             "Пользователь с таким email уже зарегистрирован",
         )
-    return await user_repository.create(
-        email=data.email,
-        password_hash=password_hash,
-        display_name=data.displayName,
-    )
+
+    password_hash = await asyncio.to_thread(hash_password, data.password)
+
+    try:
+        return await user_repository.create(
+            email=data.email,
+            password_hash=password_hash,
+            display_name=data.displayName,
+        )
+    except IntegrityError as err:
+        raise AppError(
+            409,
+            "EMAIL_ALREADY_EXISTS",
+            "Пользователь с таким email уже зарегистрирован",
+        ) from err
 
 
 async def login_user(data: LoginRequest) -> LoginResponse:
     """Аутентификация пользователя по email и паролю."""
     user = await user_repository.get_by_email(data.email)
-    if not user:
-        raise AppError(
-            401,
-            "INVALID_CREDENTIALS",
-            "Неверный адрес электронной почты или пароль",
-        )
+    target_hash = user.password_hash if user else DUMMY_PASSWORD_HASH
 
-    is_valid_password = await asyncio.to_thread(verify_password, data.password, user.password_hash)
-    if not is_valid_password:
+    is_valid_password = await asyncio.to_thread(verify_password, data.password, target_hash)
+    if not user or not is_valid_password:
         raise AppError(
             401,
             "INVALID_CREDENTIALS",
@@ -73,7 +81,7 @@ async def login_user(data: LoginRequest) -> LoginResponse:
         accessToken=access_token,
         refreshToken=refresh_token,
         tokenType="Bearer",
-        expiresIn=900,
+        expiresIn=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         user=UserBriefResponse(
             id=user.id,
             displayName=user.display_name,
@@ -85,8 +93,8 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
     """Обновление пары токенов по refresh-токену."""
     try:
         payload = decode_token(data.refreshToken)
-    except (ValueError, Exception) as err:
-        raise AppError(401, "INVALID_TOKEN", f"Недействительный токен: {err}")
+    except (jwt.PyJWTError, ValueError) as err:
+        raise AppError(401, "INVALID_TOKEN", "Недействительный или истёкший токен") from err
 
     if payload.get("type") != "refresh":
         raise AppError(401, "INVALID_TOKEN_TYPE", "Переданный токен не является refresh-токеном")
@@ -97,8 +105,10 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
 
     try:
         user_id = UUID(user_id_raw)
-    except ValueError:
-        raise AppError(401, "INVALID_TOKEN", "Некорректный идентификатор пользователя в токене")
+    except ValueError as err:
+        raise AppError(
+            401, "INVALID_TOKEN", "Некорректный идентификатор пользователя в токене"
+        ) from err
 
     user = await user_repository.get_by_id(user_id)
     if not user:
@@ -118,7 +128,7 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
         accessToken=new_access_token,
         refreshToken=new_refresh_token,
         tokenType="Bearer",
-        expiresIn=900,
+        expiresIn=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
 
 

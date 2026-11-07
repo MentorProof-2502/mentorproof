@@ -1,20 +1,16 @@
-from fastapi.testclient import TestClient
+"""Тесты API профилей: личный профиль, редактирование и публичная карточка."""
+
 from uuid import uuid4
 
-from app.main import app
 
-
-client = TestClient(app)
-
-
-def test_get_my_profile_without_token():
+def test_get_my_profile_without_token(client):
     response = client.get("/api/v1/users/me/profile")
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_get_my_profile_success():
+def test_get_my_profile_success(client):
     user_data = {
         "email": "profile@example.com",
         "password": "StrongPass123",
@@ -52,7 +48,7 @@ def test_get_my_profile_success():
     assert "location" in data
 
 
-def test_update_my_profile_success():
+def test_update_my_profile_success(client):
     user_data = {
         "email": "update@example.com",
         "password": "StrongPass123",
@@ -97,7 +93,7 @@ def test_update_my_profile_success():
     assert "updatedAt" in data
 
 
-def test_update_my_profile_without_token():
+def test_update_my_profile_without_token(client):
     response = client.patch(
         "/api/v1/users/me/profile",
         json={
@@ -110,7 +106,7 @@ def test_update_my_profile_without_token():
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_get_public_profile_success():
+def test_get_public_profile_success(client):
     user_data = {
         "email": "public@example.com",
         "password": "StrongPass123",
@@ -143,7 +139,7 @@ def test_get_public_profile_success():
     assert "status" not in data
 
 
-def test_get_public_profile_not_found():
+def test_get_public_profile_not_found(client):
     unknown_user_id = uuid4()
 
     response = client.get(f"/api/v1/users/{unknown_user_id}")
@@ -152,7 +148,7 @@ def test_get_public_profile_not_found():
     assert response.json()["error"]["code"] == "USER_NOT_FOUND"
 
 
-def test_update_my_profile_empty_data():
+def test_update_my_profile_empty_data(client):
     user_data = {
         "email": "emptyupdate@example.com",
         "password": "StrongPass123",
@@ -182,7 +178,7 @@ def test_update_my_profile_empty_data():
     assert response.json()["error"]["code"] == "EMPTY_PROFILE_UPDATE"
 
 
-def test_update_my_profile_empty_display_name():
+def test_update_my_profile_empty_display_name(client):
     user_data = {
         "email": "emptyname@example.com",
         "password": "StrongPass123",
@@ -212,7 +208,7 @@ def test_update_my_profile_empty_display_name():
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_update_my_profile_partial():
+def test_update_my_profile_partial(client):
     user_data = {
         "email": "partial@example.com",
         "password": "StrongPass123",
@@ -249,7 +245,7 @@ def test_update_my_profile_partial():
     assert data["location"] is None
 
 
-def test_update_my_profile_bio_too_long():
+def test_update_my_profile_bio_too_long(client):
     user_data = {
         "email": "longbio@example.com",
         "password": "StrongPass123",
@@ -279,7 +275,7 @@ def test_update_my_profile_bio_too_long():
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_update_my_profile_display_name_too_long():
+def test_update_my_profile_display_name_too_long(client):
     user_data = {
         "email": "longname@example.com",
         "password": "StrongPass123",
@@ -309,7 +305,7 @@ def test_update_my_profile_display_name_too_long():
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_update_my_profile_forbidden_field():
+def test_update_my_profile_forbidden_field(client):
     user_data = {
         "email": "forbidden@example.com",
         "password": "StrongPass123",
