@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -27,12 +28,12 @@ async def get_current_user(
 
     try:
         payload = decode_token(token)
-    except Exception as err:
+    except (jwt.PyJWTError, ValueError) as err:
         raise AppError(
             status_code=401,
             code="INVALID_TOKEN",
-            message=f"Недействительный или истёкший токен: {err}",
-        )
+            message="Недействительный или истёкший токен",
+        ) from err
 
     # Проверка типа токена: эндпоинты требуют access-токен
     token_type = payload.get("type")
