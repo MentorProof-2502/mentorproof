@@ -1,5 +1,6 @@
 """Application entry point."""
 
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -10,9 +11,18 @@ from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.profile import router as profile_router
+from app.core.database import engine
 from app.core.errors import AppError
 
-app = FastAPI(title="MentorProof API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Управление жизненным циклом приложения: очистка соединений с БД при остановке."""
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(title="MentorProof API", lifespan=lifespan)
 
 # Настройка CORS для разрешения кросс-доменных запросов с фронтенда
 origins = [
