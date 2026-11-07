@@ -1,17 +1,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import AuthApp from "./AuthApp";
+import AuthPage from "./AuthPage.jsx";
 
 afterEach(cleanup);
 
 function openRegistration() {
-  render(<AuthApp />);
+  render(<AuthPage />);
   fireEvent.click(screen.getByRole("button", { name: "Создать аккаунт" }));
 }
 
-describe("AuthApp", () => {
+describe("AuthPage", () => {
   it("не показывает рабочее пространство на странице авторизации", () => {
-    render(<AuthApp />);
+    render(<AuthPage />);
 
     expect(
       screen.queryByRole("complementary", { name: "Рабочее пространство" }),

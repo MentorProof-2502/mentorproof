@@ -1,4 +1,4 @@
-import SiteHeader from "../../components/SiteHeader/SiteHeader";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 
 function EmptyPage(){
     return(

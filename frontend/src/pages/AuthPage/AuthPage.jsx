@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import SiteHeader from "./components/SiteHeader/SiteHeader.jsx";
-import "./auth.css";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import "./AuthPage.css";
 
 const initialValues = {
   displayName: "",
@@ -35,7 +35,7 @@ function validateAuthForm(values, isRegister) {
   return errors;
 }
 
-function AuthApp() {
+function AuthPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -245,4 +245,4 @@ function AuthApp() {
   );
 }
 
-export default AuthApp;
+export default AuthPage;
