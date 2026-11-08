@@ -96,13 +96,20 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const errorObj = data?.error;
+    const detailMessage =
+      typeof data?.detail === "string"
+        ? data.detail
+        : Array.isArray(data?.detail)
+          ? data.detail.map((item) => item?.msg || JSON.stringify(item)).join("; ")
+          : null;
+
     const message =
-      errorObj?.message || data?.message || `Ошибка сервера: ${response.status}`;
+      errorObj?.message || data?.message || detailMessage || `Ошибка сервера: ${response.status}`;
 
     throw new ApiError(message, {
       status: response.status,
       code: errorObj?.code || "HTTP_ERROR",
-      details: errorObj?.details || [],
+      details: errorObj?.details || (Array.isArray(data?.detail) ? data.detail : []),
     });
   }
 

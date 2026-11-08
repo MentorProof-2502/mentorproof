@@ -26,6 +26,7 @@ describe("AuthApp", () => {
   });
 
   it("регистрирует пользователя и сохраняет токены через API", async () => {
+    const navigate = vi.fn();
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce({
@@ -47,7 +48,7 @@ describe("AuthApp", () => {
         }),
       });
 
-    openRegistration();
+    render(<AuthApp initialMode="register" navigate={navigate} />);
     fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Александра" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "alex@example.com" } });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secure-pass" } });
@@ -61,5 +62,13 @@ describe("AuthApp", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(localStorage.getItem("accessToken")).toBe("access-123");
     expect(localStorage.getItem("refreshToken")).toBe("refresh-456");
+    expect(navigate).toHaveBeenCalledWith("/profile");
+  });
+
+  it("открывает регистрацию напрямую для маршрута /register", () => {
+    render(<AuthApp initialMode="register" />);
+
+    expect(screen.getByRole("heading", { name: "Начнём с знакомства" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Зарегистрироваться" })).toBeInTheDocument();
   });
 });

@@ -36,7 +36,11 @@ function validateAuthForm(values, isRegister) {
   return errors;
 }
 
-function AuthApp({ initialMode = "login" }) {
+function navigateTo(path) {
+  window.location.assign(path);
+}
+
+function AuthApp({ initialMode = "login", navigate = navigateTo }) {
   const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -89,7 +93,7 @@ function AuthApp({ initialMode = "login" }) {
 
       await loginUser({ email, password });
       setMessage(isRegister ? "Аккаунт создан. Переходим в профиль..." : "Вход выполнен. Переходим в профиль...");
-      window.location.assign("/profile");
+      navigate("/profile");
     } catch (error) {
       if (error?.code === "EMAIL_ALREADY_EXISTS") {
         setErrors((current) => ({ ...current, email: error.message }));

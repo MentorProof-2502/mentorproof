@@ -50,7 +50,11 @@ function Rating({ value }) {
   return <span className="rating-value"><b>{value.toFixed(1)}</b> / 5</span>;
 }
 
-function ProfilePage({ isOwnProfile = true, userId = null }) {
+function navigateTo(path) {
+  window.location.assign(path);
+}
+
+function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo }) {
   const [profile, setProfile] = useState(initialProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -68,6 +72,7 @@ function ProfilePage({ isOwnProfile = true, userId = null }) {
 
     async function loadProfile() {
       if (isOwnProfile && !getAccessToken()) {
+        navigate("/login");
         return;
       }
       if (!isOwnProfile && !targetUserId) {
@@ -101,7 +106,7 @@ function ProfilePage({ isOwnProfile = true, userId = null }) {
     return () => {
       isCancelled = true;
     };
-  }, [isOwnProfile, userId]);
+  }, [isOwnProfile, navigate, userId]);
 
   function updateForm(event) {
     const { name, value } = event.target;
@@ -119,9 +124,9 @@ function ProfilePage({ isOwnProfile = true, userId = null }) {
 
     const payload = {
       displayName,
-      avatarUrl: formValues.avatarUrl.trim() || null,
+      avatarUrl: formValues.avatarUrl?.trim() || null,
       bio,
-      location: formValues.location.trim() || null,
+      location: formValues.location?.trim() || null,
     };
 
     if (!getAccessToken()) {
@@ -151,8 +156,21 @@ function ProfilePage({ isOwnProfile = true, userId = null }) {
   }
 
   async function handleLogout() {
-    await logoutUser();
-    window.location.assign("/");
+    try {
+      await logoutUser();
+    } catch {
+      // Локальные токены очищаются в logoutUser независимо от ответа backend.
+    } finally {
+      navigate("/");
+    }
+  }
+
+  if (isOwnProfile && !getAccessToken()) {
+    return (
+      <main className="profile-main" aria-live="polite">
+        <p>Для просмотра профиля необходимо войти. Переходим на страницу входа…</p>
+      </main>
+    );
   }
 
   return (
