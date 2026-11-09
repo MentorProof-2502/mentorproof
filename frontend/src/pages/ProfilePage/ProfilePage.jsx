@@ -14,8 +14,6 @@ const EMPTY_PROFILE = {
   id: "",
   displayName: "",
   initials: "",
-  email: "",
-  createdAt: "",
   location: "",
   avatarUrl: "",
   bio: "",
@@ -39,23 +37,12 @@ function getInitials(displayName = "") {
     .join("");
 }
 
-function formatRegistrationDate(dateStr) {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
 function getPublicUserIdFromPath() {
   const match = window.location.pathname.match(/^\/users\/([^/]+)/);
   return match ? match[1] : null;
 }
 
-function mergeProfileData(base, apiData, accountData = null) {
+function mergeProfileData(base, apiData) {
   const baseObj = base || EMPTY_PROFILE;
   const displayName = apiData.displayName ?? baseObj.displayName ?? "";
   return {
@@ -63,8 +50,6 @@ function mergeProfileData(base, apiData, accountData = null) {
     id: apiData.userId || baseObj.id,
     displayName,
     initials: getInitials(displayName),
-    email: accountData?.email ?? baseObj.email ?? "",
-    createdAt: accountData?.createdAt ?? baseObj.createdAt ?? "",
     avatarUrl: apiData.avatarUrl ?? "",
     bio: apiData.bio ?? "",
     location: apiData.location ?? "",
@@ -129,16 +114,13 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 
       try {
         if (isOwnProfile) {
-          const [data, meData] = await Promise.all([
-            getMyProfile(),
-            getCurrentUser().catch(() => null),
-          ]);
+          const data = await getMyProfile();
 
           if (isCancelled || !data) {
             return;
           }
 
-          const merged = mergeProfileData(EMPTY_PROFILE, data, meData);
+          const merged = mergeProfileData(EMPTY_PROFILE, data);
           setProfile(merged);
           setViewer({
             displayName: merged.displayName,
@@ -252,7 +234,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }
 
   const headerUser = isOwnProfile && profile ? profile : viewer;
-  const formattedCreatedAt = profile ? formatRegistrationDate(profile.createdAt) : "";
 
   return (
     <div className="profile-page">
@@ -322,10 +303,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                 <h1 id="profile-name">{profile.displayName}</h1>
                 <div className="profile-meta">
                   <span>{profile.location || "Город не указан"}</span>
-                  {isOwnProfile && profile.email && <span>{profile.email}</span>}
-                  {isOwnProfile && formattedCreatedAt && (
-                    <span>На платформе с {formattedCreatedAt}</span>
-                  )}
                 </div>
               </div>
               {isOwnProfile ? (

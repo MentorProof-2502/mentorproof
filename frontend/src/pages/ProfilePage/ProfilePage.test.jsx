@@ -20,36 +20,23 @@ describe("ProfilePage", () => {
     expect(screen.queryByRole("heading", { name: "Александра Петрова" })).not.toBeInTheDocument();
   });
 
-  it("показывает профиль без постоянной роли, данные аккаунта и три вида репутации", async () => {
+  it("показывает профиль без постоянной роли и три вида репутации", async () => {
     localStorage.setItem("accessToken", "token-123");
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          userId: "u-1",
-          displayName: "Александра Петрова",
-          avatarUrl: null,
-          bio: "Развиваюсь в интерфейсах",
-          location: "Москва",
-          skills: [{ name: "React", averageScore: 4.8, isExpertVerified: true }],
-          softSkills: { averageScore: 4.7, reviewsCount: 9 },
-          karma: 128,
-          stats: { completedSessionsCount: 12, reviewsCount: 9, uniqueLearnersCount: 8 },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "u-1",
-          email: "alexandra@example.com",
-          displayName: "Александра Петрова",
-          role: "user",
-          status: "active",
-          createdAt: "2026-10-23T12:00:00Z",
-        }),
-      });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        userId: "u-1",
+        displayName: "Александра Петрова",
+        avatarUrl: null,
+        bio: "Развиваюсь в интерфейсах",
+        location: "Москва",
+        skills: [{ name: "React", averageScore: 4.8, isExpertVerified: true }],
+        softSkills: { averageScore: 4.7, reviewsCount: 9 },
+        karma: 128,
+        stats: { completedSessionsCount: 12, reviewsCount: 9, uniqueLearnersCount: 8 },
+      }),
+    });
 
     render(<ProfilePage />);
 
@@ -57,8 +44,6 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("heading", { name: "Александра Петрова" })).toBeInTheDocument();
     });
 
-    expect(screen.getByText("alexandra@example.com")).toBeInTheDocument();
-    expect(screen.getByText(/На платформе с/)).toBeInTheDocument();
     expect(screen.queryByText("Ментор")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Навыки и оценки" })).toBeInTheDocument();
     expect(screen.getByText("SOFT SKILLS")).toBeInTheDocument();
@@ -90,18 +75,6 @@ describe("ProfilePage", () => {
         ok: true,
         status: 200,
         json: async () => ({
-          id: "u-1",
-          email: "ivan@example.com",
-          displayName: "Иван Смирнов",
-          role: "user",
-          status: "active",
-          createdAt: "2026-10-23T12:00:00Z",
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
           userId: "u-1",
           displayName: "Алекс Петров",
           avatarUrl: null,
@@ -124,7 +97,7 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("heading", { name: "Алекс Петров" })).toBeInTheDocument();
     });
     expect(screen.getByRole("status")).toHaveTextContent("Изменения профиля сохранены");
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("не показывает редактирование в публичном профиле и отображает «Войти» для гостя", async () => {
@@ -186,18 +159,6 @@ describe("ProfilePage", () => {
           avatarUrl: null,
           bio: "Изучаю Python",
           location: "Казань",
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "u-1",
-          email: "ivan@example.com",
-          displayName: "Иван Смирнов",
-          role: "user",
-          status: "active",
-          createdAt: "2026-10-23T12:00:00Z",
         }),
       })
       .mockRejectedValueOnce(new TypeError("Network error"));
