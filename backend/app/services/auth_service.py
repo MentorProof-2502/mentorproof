@@ -14,6 +14,8 @@ from app.core.security import (
     create_refresh_token,
     decode_token,
     hash_password,
+    is_token_revoked,
+    revoke_token_payload,
     verify_password,
 )
 from app.repositories.user_repository import UserRecord, user_repository
@@ -99,6 +101,9 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
     if payload.get("type") != "refresh":
         raise AppError(401, "INVALID_TOKEN_TYPE", "Переданный токен не является refresh-токеном")
 
+    if is_token_revoked(payload):
+        raise AppError(401, "TOKEN_REVOKED", "Токен был отозван")
+
     user_id_raw = payload.get("sub")
     if not user_id_raw:
         raise AppError(401, "INVALID_TOKEN", "В токене отсутствует идентификатор пользователя")
@@ -121,6 +126,7 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
             "Учётная запись заблокирована или не активирована",
         )
 
+    revoke_token_payload(payload)
     new_access_token = create_access_token(user.id)
     new_refresh_token = create_refresh_token(user.id)
 
@@ -133,7 +139,14 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
 
 
 async def logout_user(data: LogoutRequest) -> LogoutResponse:
-    """Завершение пользовательской сессии."""
+    """Завершение пользовательской сессии с отзывом refresh-токена."""
+    if data.refreshToken:
+        try:
+            payload = decode_token(data.refreshToken)
+            revoke_token_payload(payload)
+        except (jwt.PyJWTError, ValueError):
+            pass
+
     return LogoutResponse(
         success=True,
         message="Успешный выход из системы",

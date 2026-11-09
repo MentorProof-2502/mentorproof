@@ -203,3 +203,92 @@ def test_logout_success(client):
     data = response.json()
     assert data["success"] is True
     assert data["message"] == "Успешный выход из системы"
+
+
+def test_logout_revokes_refresh_token(client):
+    user_data = {
+        "email": "logout-revoke@example.com",
+        "password": "StrongPass123",
+        "displayName": "Logout User",
+        "acceptedTerms": True,
+    }
+
+    client.post("/api/v1/auth/register", json=user_data)
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user_data["email"], "password": user_data["password"]},
+    )
+    refresh_token = login_response.json()["refreshToken"]
+
+    logout_response = client.post(
+        "/api/v1/auth/logout",
+        json={"refreshToken": refresh_token},
+    )
+    assert logout_response.status_code == 200
+
+    refresh_after_logout = client.post(
+        "/api/v1/auth/refresh",
+        json={"refreshToken": refresh_token},
+    )
+    assert refresh_after_logout.status_code == 401
+    assert refresh_after_logout.json()["error"]["code"] == "TOKEN_REVOKED"
+
+
+def test_refresh_rotates_and_revokes_old_token(client):
+    user_data = {
+        "email": "rotate@example.com",
+        "password": "StrongPass123",
+        "displayName": "Rotate User",
+        "acceptedTerms": True,
+    }
+
+    client.post("/api/v1/auth/register", json=user_data)
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user_data["email"], "password": user_data["password"]},
+    )
+    old_refresh = login_response.json()["refreshToken"]
+
+    first_refresh = client.post(
+        "/api/v1/auth/refresh",
+        json={"refreshToken": old_refresh},
+    )
+    assert first_refresh.status_code == 200
+
+    reuse_old_refresh = client.post(
+        "/api/v1/auth/refresh",
+        json={"refreshToken": old_refresh},
+    )
+    assert reuse_old_refresh.status_code == 401
+    assert reuse_old_refresh.json()["error"]["code"] == "TOKEN_REVOKED"
+
+
+def test_token_type_mismatch_rejected(client):
+    user_data = {
+        "email": "tokentype@example.com",
+        "password": "StrongPass123",
+        "displayName": "Token Type User",
+        "acceptedTerms": True,
+    }
+
+    client.post("/api/v1/auth/register", json=user_data)
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user_data["email"], "password": user_data["password"]},
+    )
+    access_token = login_response.json()["accessToken"]
+    refresh_token = login_response.json()["refreshToken"]
+
+    me_with_refresh = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {refresh_token}"},
+    )
+    assert me_with_refresh.status_code == 401
+    assert me_with_refresh.json()["error"]["code"] == "INVALID_TOKEN_TYPE"
+
+    refresh_with_access = client.post(
+        "/api/v1/auth/refresh",
+        json={"refreshToken": access_token},
+    )
+    assert refresh_with_access.status_code == 401
+    assert refresh_with_access.json()["error"]["code"] == "INVALID_TOKEN_TYPE"

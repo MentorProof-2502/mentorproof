@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
@@ -65,6 +66,24 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         for err in exc.errors()
     ]
     return _error_response(400, "VALIDATION_ERROR", "Некорректные данные запроса", details)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    code_map = {
+        401: "UNAUTHORIZED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        405: "METHOD_NOT_ALLOWED",
+    }
+    code = code_map.get(exc.status_code, "HTTP_ERROR")
+    message = exc.detail if isinstance(exc.detail, str) else "Ошибка HTTP-запроса"
+    return _error_response(exc.status_code, code, message, [])
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return _error_response(500, "INTERNAL_SERVER_ERROR", "Внутренняя ошибка сервера", [])
 
 
 app.include_router(health_router)
