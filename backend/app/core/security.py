@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -55,7 +55,7 @@ def _encode_jwt_manual(payload: dict[str, Any], secret: str) -> str:
     header = {"alg": ALGORITHM, "typ": "JWT"}
     header_b64 = _b64_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_b64 = _b64_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
-    signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+    signing_input = f"{header_b64}.{payload_b64}".encode()
     signature = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
     signature_b64 = _b64_encode(signature)
     return f"{header_b64}.{payload_b64}.{signature_b64}"
@@ -68,7 +68,7 @@ def _decode_jwt_manual(token: str, secret: str) -> dict[str, Any]:
 
     header_b64, payload_b64, signature_b64 = parts
     try:
-        signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+        signing_input = f"{header_b64}.{payload_b64}".encode()
         expected_sig = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
         actual_sig = _b64_decode(signature_b64)
     except Exception as err:
@@ -85,7 +85,7 @@ def _decode_jwt_manual(token: str, secret: str) -> dict[str, Any]:
 
     exp = payload.get("exp")
     if exp is not None:
-        now_ts = datetime.now(timezone.utc).timestamp()
+        now_ts = datetime.now(UTC).timestamp()
         if now_ts > exp:
             raise ValueError("Срок действия токена истёк")
 
@@ -98,7 +98,7 @@ def create_token(
     expires_delta: timedelta,
 ) -> str:
     """Генерация JWT-токена с указанным типом и временем жизни."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + expires_delta
     payload: dict[str, Any] = {
         "sub": str(subject),

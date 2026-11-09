@@ -7,8 +7,8 @@ os.environ.setdefault(
     "postgresql+asyncpg://test_user:test_pass@localhost:5432/test_db",
 )
 
-from app.core.database import Base, TimestampMixin  # noqa: E402
-from app.models import Profile, User  # noqa: E402
+from app.core.database import Base, TimestampMixin
+from app.models import Profile, User
 
 
 def test_users_and_profiles_registered_in_metadata():

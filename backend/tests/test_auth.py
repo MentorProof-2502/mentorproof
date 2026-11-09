@@ -1,10 +1,8 @@
 import pytest
-
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.repositories.user_repository import user_repository
-
 
 client = TestClient(app)
 

@@ -8,7 +8,6 @@
 """
 
 import asyncio
-import os
 import sys
 from pathlib import Path
 
@@ -23,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.models.category import Category
 from app.models.skill_tag import SkillTag
-
 
 SEED_DATA: dict[str, dict] = {
     "Программирование": {
