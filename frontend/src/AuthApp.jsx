@@ -1,12 +1,14 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { loginUser, registerUser } from "./api/client.js";
 import heroImage from "./assets/hero.png";
+import { useAuth } from "./context/AuthContext.jsx";
 import "./auth.css";
 
 const initialValues = {
   displayName: "",
   email: "",
   password: "",
+  confirmPassword: "",
   acceptedTerms: false,
 };
 
@@ -29,6 +31,14 @@ function validateAuthForm(values, isRegister) {
     errors.password = "Пароль должен содержать от 8 до 128 символов";
   }
 
+  if (
+    isRegister &&
+    values.confirmPassword.length > 0 &&
+    values.confirmPassword !== values.password
+  ) {
+    errors.confirmPassword = "Пароли не совпадают";
+  }
+
   if (isRegister && !values.acceptedTerms) {
     errors.acceptedTerms = "Необходимо принять условия использования";
   }
@@ -41,6 +51,7 @@ function navigateTo(path) {
 }
 
 function AuthApp({ initialMode = "login", navigate = navigateTo }) {
+  const auth = useAuth();
   const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -48,6 +59,10 @@ function AuthApp({ initialMode = "login", navigate = navigateTo }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const formTitleId = useId();
+
+  useEffect(() => {
+    setIsRegister(initialMode === "register");
+  }, [initialMode]);
 
   const updateValue = (event) => {
     const { name, type, checked, value } = event.target;
@@ -60,11 +75,15 @@ function AuthApp({ initialMode = "login", navigate = navigateTo }) {
   };
 
   const switchMode = () => {
-    setIsRegister((current) => !current);
+    const nextIsRegister = !isRegister;
+    setIsRegister(nextIsRegister);
     setValues(initialValues);
     setErrors({});
     setMessage("");
     setShowPassword(false);
+    if (typeof window !== "undefined" && window.history?.pushState) {
+      window.history.pushState({}, "", nextIsRegister ? "/register" : "/login");
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -83,15 +102,27 @@ function AuthApp({ initialMode = "login", navigate = navigateTo }) {
       const password = values.password;
 
       if (isRegister) {
-        await registerUser({
-          email,
-          password,
-          displayName: values.displayName.trim(),
-          acceptedTerms: values.acceptedTerms,
-        });
+        if (auth?.register) {
+          await auth.register({
+            email,
+            password,
+            displayName: values.displayName.trim(),
+            acceptedTerms: values.acceptedTerms,
+          });
+        } else {
+          await registerUser({
+            email,
+            password,
+            displayName: values.displayName.trim(),
+            acceptedTerms: values.acceptedTerms,
+          });
+          await loginUser({ email, password });
+        }
+      } else if (auth?.login) {
+        await auth.login({ email, password });
+      } else {
+        await loginUser({ email, password });
       }
-
-      await loginUser({ email, password });
       setMessage(isRegister ? "Аккаунт создан. Переходим в профиль..." : "Вход выполнен. Переходим в профиль...");
       navigate("/profile");
     } catch (error) {
@@ -219,6 +250,28 @@ function AuthApp({ initialMode = "login", navigate = navigateTo }) {
                 <p className="field-error" id="password-error" role="alert">{errors.password}</p>
               )}
             </div>
+
+            {isRegister && (
+              <div className="field">
+                <label htmlFor="confirmPassword">Подтверждение пароля</label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="Повторите пароль"
+                  value={values.confirmPassword}
+                  onChange={updateValue}
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
+                />
+                {errors.confirmPassword && (
+                  <p className="field-error" id="confirmPassword-error" role="alert">
+                    {errors.confirmPassword}
+                  </p>
+                )}
+              </div>
+            )}
 
             {isRegister && (
               <div className="terms-block">

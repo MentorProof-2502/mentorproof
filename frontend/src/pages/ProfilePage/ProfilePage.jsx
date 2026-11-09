@@ -7,6 +7,7 @@ import {
   logoutUser,
   updateMyProfile,
 } from "../../api/client.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 import "./ProfilePage.css";
 
 const EMPTY_PROFILE = {
@@ -89,6 +90,7 @@ function navigateTo(path) {
 }
 
 function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo }) {
+  const auth = useAuth();
   const [profile, setProfile] = useState(null);
   const [viewer, setViewer] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -229,7 +231,11 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 
   async function handleLogout() {
     try {
-      await logoutUser();
+      if (auth?.logout) {
+        await auth.logout();
+      } else {
+        await logoutUser();
+      }
     } catch {
       // Локальные токены очищаются в logoutUser независимо от ответа backend.
     } finally {
