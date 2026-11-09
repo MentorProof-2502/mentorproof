@@ -1,13 +1,33 @@
 import { useEffect, useState } from "react";
 import {
   getAccessToken,
+  getCurrentUser,
   getMyProfile,
   getPublicProfile,
   logoutUser,
   updateMyProfile,
 } from "../../api/client.js";
-import { profile as initialProfile } from "../../mocks/profile.js";
 import "./ProfilePage.css";
+
+const EMPTY_PROFILE = {
+  id: "",
+  displayName: "",
+  initials: "",
+  email: "",
+  createdAt: "",
+  location: "",
+  avatarUrl: "",
+  bio: "",
+  skills: [],
+  softSkills: { averageScore: null, reviewsCount: 0 },
+  karma: 0,
+  stats: {
+    completedSessionsCount: 0,
+    reviewsCount: 0,
+    uniqueLearnersCount: 0,
+  },
+  resumeUrl: "",
+};
 
 function getInitials(displayName = "") {
   return displayName
@@ -18,18 +38,32 @@ function getInitials(displayName = "") {
     .join("");
 }
 
+function formatRegistrationDate(dateStr) {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 function getPublicUserIdFromPath() {
   const match = window.location.pathname.match(/^\/users\/([^/]+)/);
   return match ? match[1] : null;
 }
 
-function mergeProfileData(base, apiData) {
-  const displayName = apiData.displayName || base.displayName;
+function mergeProfileData(base, apiData, accountData = null) {
+  const baseObj = base || EMPTY_PROFILE;
+  const displayName = apiData.displayName ?? baseObj.displayName ?? "";
   return {
-    ...base,
-    id: apiData.userId || base.id,
+    ...baseObj,
+    id: apiData.userId || baseObj.id,
     displayName,
     initials: getInitials(displayName),
+    email: accountData?.email ?? baseObj.email ?? "",
+    createdAt: accountData?.createdAt ?? baseObj.createdAt ?? "",
     avatarUrl: apiData.avatarUrl ?? "",
     bio: apiData.bio ?? "",
     location: apiData.location ?? "",
@@ -55,15 +89,19 @@ function navigateTo(path) {
 }
 
 function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo }) {
-  const [profile, setProfile] = useState(initialProfile);
+  const [profile, setProfile] = useState(null);
+  const [viewer, setViewer] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [isNotFound, setIsNotFound] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [formValues, setFormValues] = useState({
-    displayName: initialProfile.displayName,
-    avatarUrl: initialProfile.avatarUrl,
-    bio: initialProfile.bio,
-    location: initialProfile.location,
+    displayName: "",
+    avatarUrl: "",
+    bio: "",
+    location: "",
   });
 
   useEffect(() => {
@@ -71,33 +109,76 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     const targetUserId = userId || (!isOwnProfile ? getPublicUserIdFromPath() : null);
 
     async function loadProfile() {
-      if (isOwnProfile && !getAccessToken()) {
+      const hasToken = Boolean(getAccessToken());
+      if (isOwnProfile && !hasToken) {
+        setIsLoading(false);
         navigate("/login");
         return;
       }
       if (!isOwnProfile && !targetUserId) {
+        setIsNotFound(true);
+        setIsLoading(false);
         return;
       }
 
+      setIsLoading(true);
+      setLoadError(null);
+      setIsNotFound(false);
+
       try {
-        const data = isOwnProfile
-          ? await getMyProfile()
-          : await getPublicProfile(targetUserId);
+        if (isOwnProfile) {
+          const [data, meData] = await Promise.all([
+            getMyProfile(),
+            getCurrentUser().catch(() => null),
+          ]);
 
-        if (isCancelled || !data) {
-          return;
+          if (isCancelled || !data) {
+            return;
+          }
+
+          const merged = mergeProfileData(EMPTY_PROFILE, data, meData);
+          setProfile(merged);
+          setViewer({
+            displayName: merged.displayName,
+            initials: merged.initials,
+          });
+          setFormValues({
+            displayName: data.displayName ?? "",
+            avatarUrl: data.avatarUrl ?? "",
+            bio: data.bio ?? "",
+            location: data.location ?? "",
+          });
+        } else {
+          const [data, meData] = await Promise.all([
+            getPublicProfile(targetUserId),
+            hasToken ? getCurrentUser().catch(() => null) : Promise.resolve(null),
+          ]);
+
+          if (isCancelled || !data) {
+            return;
+          }
+
+          setProfile(mergeProfileData(EMPTY_PROFILE, data));
+          if (meData?.displayName) {
+            setViewer({
+              displayName: meData.displayName,
+              initials: getInitials(meData.displayName),
+            });
+          } else {
+            setViewer(null);
+          }
         }
-
-        setProfile((current) => mergeProfileData(current, data));
-        setFormValues({
-          displayName: data.displayName ?? "",
-          avatarUrl: data.avatarUrl ?? "",
-          bio: data.bio ?? "",
-          location: data.location ?? "",
-        });
       } catch (error) {
         if (!isCancelled) {
-          setNotice(error?.message || "Не удалось загрузить данные профиля.");
+          if (error?.status === 404 || error?.code === "USER_NOT_FOUND") {
+            setIsNotFound(true);
+          } else {
+            setLoadError(error?.message || "Не удалось загрузить данные профиля.");
+          }
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
         }
       }
     }
@@ -117,35 +198,26 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     event.preventDefault();
     const displayName = formValues.displayName.trim();
     const bio = formValues.bio.trim();
-    if (!displayName || !bio) {
-      setNotice("Имя и описание профиля не могут быть пустыми.");
+    if (!displayName) {
+      setNotice("Имя профиля не может быть пустым.");
       return;
     }
 
     const payload = {
       displayName,
       avatarUrl: formValues.avatarUrl?.trim() || null,
-      bio,
+      bio: bio || null,
       location: formValues.location?.trim() || null,
     };
-
-    if (!getAccessToken()) {
-      setProfile((current) => ({
-        ...current,
-        ...formValues,
-        displayName,
-        bio,
-        initials: getInitials(displayName),
-      }));
-      setIsEditing(false);
-      setNotice("Изменения сохранены в демонстрационном режиме.");
-      return;
-    }
 
     setIsSaving(true);
     try {
       const updated = await updateMyProfile(payload);
       setProfile((current) => mergeProfileData(current, updated));
+      setViewer({
+        displayName: updated.displayName || displayName,
+        initials: getInitials(updated.displayName || displayName),
+      });
       setIsEditing(false);
       setNotice("Изменения профиля сохранены.");
     } catch (error) {
@@ -173,6 +245,9 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     );
   }
 
+  const headerUser = isOwnProfile && profile ? profile : viewer;
+  const formattedCreatedAt = profile ? formatRegistrationDate(profile.createdAt) : "";
+
   return (
     <div className="profile-page">
       <header className="profile-header">
@@ -185,10 +260,20 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           <a href="/#hubs">Хабы</a>
           <a href="/profile" aria-current={isOwnProfile ? "page" : undefined}>Профиль</a>
         </nav>
-        <a className="profile-header-user" href="/profile" aria-label={`Пользователь ${profile.displayName}`}>
-          <span>{profile.initials}</span>
-          <strong>{profile.displayName}</strong>
-        </a>
+        {headerUser ? (
+          <a
+            className="profile-header-user"
+            href="/profile"
+            aria-label={`Пользователь ${headerUser.displayName}`}
+          >
+            <span>{headerUser.initials}</span>
+            <strong>{headerUser.displayName}</strong>
+          </a>
+        ) : (
+          <a className="profile-header-user" href="/login">
+            <strong>Войти</strong>
+          </a>
+        )}
       </header>
 
       <main className="profile-main">
@@ -198,120 +283,223 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           <span>{isOwnProfile ? "Мой профиль" : "Профиль участника"}</span>
         </div>
 
-        <section className="profile-hero" aria-labelledby="profile-name">
-          <div className="profile-avatar" aria-hidden="true">
-            {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" /> : profile.initials}
-          </div>
-          <div className="profile-identity">
-            <p>{isOwnProfile ? "ЛИЧНЫЙ ПРОФИЛЬ" : "УЧАСТНИК ПЛАТФОРМЫ"}</p>
-            <h1 id="profile-name">{profile.displayName}</h1>
-            <div className="profile-meta">
-              <span>{profile.location || "Город не указан"}</span>
-            </div>
-          </div>
-          {isOwnProfile ? (
-            <div className="public-profile-actions">
-              <button className="edit-profile-button" type="button" onClick={() => setIsEditing(true)}>
-                <span aria-hidden="true">✎</span> Редактировать профиль
-              </button>
-              <button className="edit-profile-button" type="button" onClick={handleLogout}>
-                Выйти
-              </button>
-            </div>
-          ) : (
-            <div className="public-profile-actions">
-              <button type="button" onClick={() => setNotice("Создание занятия будет подключено отдельной задачей.")}>Предложить занятие</button>
-              <button type="button" onClick={() => setNotice("Личные сообщения будут подключены отдельной задачей.")}>Написать</button>
-            </div>
-          )}
-        </section>
-
-        {notice && (
-          <div className="profile-notice" role="status">
-            {notice}
-            <button type="button" onClick={() => setNotice("")} aria-label="Закрыть уведомление">×</button>
-          </div>
+        {isLoading && (
+          <section className="profile-card" role="status" aria-live="polite">
+            <p>Загрузка профиля…</p>
+          </section>
         )}
 
-        {isOwnProfile && isEditing && (
-          <form className="profile-card edit-profile-form" onSubmit={saveProfile}>
-            <div className="card-heading"><p>РЕДАКТИРОВАНИЕ</p><h2>Личные данные</h2></div>
-            <div className="edit-fields">
-              <label>Имя<input name="displayName" value={formValues.displayName} onChange={updateForm} maxLength={50} /></label>
-              <label>Город<input name="location" value={formValues.location} onChange={updateForm} maxLength={100} /></label>
-              <label className="wide-field">Ссылка на аватар<input name="avatarUrl" type="url" value={formValues.avatarUrl} onChange={updateForm} placeholder="https://example.com/avatar.jpg" /></label>
-              <label className="wide-field">О себе<textarea name="bio" value={formValues.bio} onChange={updateForm} maxLength={500} rows={4} /></label>
-            </div>
-            <div className="edit-form-actions">
-              <button type="button" onClick={() => setIsEditing(false)}>Отмена</button>
-              <button type="submit" disabled={isSaving}>Сохранить</button>
-            </div>
-          </form>
+        {!isLoading && isNotFound && (
+          <section className="profile-card" role="alert">
+            <h1>Пользователь не найден</h1>
+            <p className="profile-bio">
+              Профиль с указанным идентификатором не существует или был удалён.
+            </p>
+          </section>
         )}
 
-        <div className="profile-grid">
-          <div className="profile-content">
-            <section className="profile-card about-card" aria-labelledby="about-title">
-              <div className="card-heading">
-                <p>О ПОЛЬЗОВАТЕЛЕ</p>
-                <h2 id="about-title">О себе</h2>
-              </div>
-              <p className="profile-bio">{profile.bio || "Пользователь пока ничего не рассказал о себе."}</p>
-            </section>
+        {!isLoading && loadError && (
+          <section className="profile-card" role="alert">
+            <h1>Ошибка загрузки профиля</h1>
+            <p className="profile-bio">{loadError}</p>
+          </section>
+        )}
 
-            <section className="profile-card skills-card" aria-labelledby="skills-title">
-              <div className="card-heading">
-                <p>HARD SKILLS</p>
-                <h2 id="skills-title">Навыки и оценки</h2>
+        {!isLoading && !isNotFound && !loadError && profile && (
+          <>
+            <section className="profile-hero" aria-labelledby="profile-name">
+              <div className="profile-avatar" aria-hidden="true">
+                {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" /> : profile.initials}
               </div>
-              {profile.skills.length > 0 ? (
-                <ul className="skill-list">
-                  {profile.skills.map((skill, index) => (
-                    <li key={skill.name}>
-                      <span className={`skill-mark tone-${index + 1}`} aria-hidden="true">
-                        {skill.name.slice(0, 1)}
-                      </span>
-                      <div className="skill-main">
-                        <strong>{skill.name}</strong>
-                        <Rating value={skill.averageScore} />
-                      </div>
-                      {skill.isExpertVerified && (
-                        <span className="verified-skill">Подтверждено экспертом</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+              <div className="profile-identity">
+                <p>{isOwnProfile ? "ЛИЧНЫЙ ПРОФИЛЬ" : "УЧАСТНИК ПЛАТФОРМЫ"}</p>
+                <h1 id="profile-name">{profile.displayName}</h1>
+                <div className="profile-meta">
+                  <span>{profile.location || "Город не указан"}</span>
+                  {isOwnProfile && profile.email && <span>{profile.email}</span>}
+                  {isOwnProfile && formattedCreatedAt && (
+                    <span>На платформе с {formattedCreatedAt}</span>
+                  )}
+                </div>
+              </div>
+              {isOwnProfile ? (
+                <div className="public-profile-actions">
+                  <button
+                    className="edit-profile-button"
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    <span aria-hidden="true">✎</span> Редактировать профиль
+                  </button>
+                  <button className="edit-profile-button" type="button" onClick={handleLogout}>
+                    Выйти
+                  </button>
+                </div>
               ) : (
-                <p className="profile-bio">Навыки пока не добавлены.</p>
+                <div className="public-profile-actions">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNotice("Создание занятия будет подключено отдельной задачей.")
+                    }
+                  >
+                    Предложить занятие
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNotice("Личные сообщения будут подключены отдельной задачей.")
+                    }
+                  >
+                    Написать
+                  </button>
+                </div>
               )}
             </section>
-          </div>
 
-          <aside className="profile-sidebar" aria-label="Репутация профиля">
-            <section className="profile-card reputation-card">
-              <p className="sidebar-label">SOFT SKILLS</p>
-              <Rating value={profile.softSkills.averageScore} />
-              <small>На основе {profile.softSkills.reviewsCount} отзывов после занятий</small>
-            </section>
-            <section className="profile-card reputation-card karma-card">
-              <p className="sidebar-label">ГЛОБАЛЬНАЯ КАРМА</p>
-              <strong className="karma-value">
-                {profile.karma > 0 ? `+${profile.karma}` : profile.karma}
-              </strong>
-              <small>Баллы за активность в хабах, публикации, комментарии и реакции</small>
-            </section>
-            <section className="profile-card reputation-card">
-              <p className="sidebar-label">ПРАКТИКА</p>
-              <strong>Общая статистика</strong>
-              <div className="practice-metrics">
-                <span><b>{profile.stats.completedSessionsCount}</b> завершённых занятий</span>
-                <span><b>{profile.stats.reviewsCount}</b> отзывов</span>
-                <span><b>{profile.stats.uniqueLearnersCount}</b> уникальных учеников</span>
+            {notice && (
+              <div className="profile-notice" role="status">
+                {notice}
+                <button type="button" onClick={() => setNotice("")} aria-label="Закрыть уведомление">
+                  ×
+                </button>
               </div>
-            </section>
-            {!isOwnProfile && profile.resumeUrl && <a className="resume-link" href={profile.resumeUrl}>Посмотреть резюме кандидата →</a>}
-          </aside>
-        </div>
+            )}
+
+            {isOwnProfile && isEditing && (
+              <form className="profile-card edit-profile-form" onSubmit={saveProfile}>
+                <div className="card-heading">
+                  <p>РЕДАКТИРОВАНИЕ</p>
+                  <h2>Личные данные</h2>
+                </div>
+                <div className="edit-fields">
+                  <label>
+                    Имя
+                    <input
+                      name="displayName"
+                      value={formValues.displayName}
+                      onChange={updateForm}
+                      maxLength={50}
+                    />
+                  </label>
+                  <label>
+                    Город
+                    <input
+                      name="location"
+                      value={formValues.location}
+                      onChange={updateForm}
+                      maxLength={100}
+                    />
+                  </label>
+                  <label className="wide-field">
+                    Ссылка на аватар
+                    <input
+                      name="avatarUrl"
+                      type="url"
+                      value={formValues.avatarUrl}
+                      onChange={updateForm}
+                      placeholder="https://example.com/avatar.jpg"
+                    />
+                  </label>
+                  <label className="wide-field">
+                    О себе
+                    <textarea
+                      name="bio"
+                      value={formValues.bio}
+                      onChange={updateForm}
+                      maxLength={500}
+                      rows={4}
+                    />
+                  </label>
+                </div>
+                <div className="edit-form-actions">
+                  <button type="button" onClick={() => setIsEditing(false)}>
+                    Отмена
+                  </button>
+                  <button type="submit" disabled={isSaving}>
+                    Сохранить
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="profile-grid">
+              <div className="profile-content">
+                <section className="profile-card about-card" aria-labelledby="about-title">
+                  <div className="card-heading">
+                    <p>О ПОЛЬЗОВАТЕЛЕ</p>
+                    <h2 id="about-title">О себе</h2>
+                  </div>
+                  <p className="profile-bio">
+                    {profile.bio || "Пользователь пока ничего не рассказал о себе."}
+                  </p>
+                </section>
+
+                <section className="profile-card skills-card" aria-labelledby="skills-title">
+                  <div className="card-heading">
+                    <p>HARD SKILLS</p>
+                    <h2 id="skills-title">Навыки и оценки</h2>
+                  </div>
+                  {profile.skills.length > 0 ? (
+                    <ul className="skill-list">
+                      {profile.skills.map((skill, index) => (
+                        <li key={skill.name}>
+                          <span className={`skill-mark tone-${index + 1}`} aria-hidden="true">
+                            {skill.name.slice(0, 1)}
+                          </span>
+                          <div className="skill-main">
+                            <strong>{skill.name}</strong>
+                            <Rating value={skill.averageScore} />
+                          </div>
+                          {skill.isExpertVerified && (
+                            <span className="verified-skill">Подтверждено экспертом</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="profile-bio">Навыки пока не добавлены.</p>
+                  )}
+                </section>
+              </div>
+
+              <aside className="profile-sidebar" aria-label="Репутация профиля">
+                <section className="profile-card reputation-card">
+                  <p className="sidebar-label">SOFT SKILLS</p>
+                  <Rating value={profile.softSkills.averageScore} />
+                  <small>На основе {profile.softSkills.reviewsCount} отзывов после занятий</small>
+                </section>
+                <section className="profile-card reputation-card karma-card">
+                  <p className="sidebar-label">ГЛОБАЛЬНАЯ КАРМА</p>
+                  <strong className="karma-value">
+                    {profile.karma > 0 ? `+${profile.karma}` : profile.karma}
+                  </strong>
+                  <small>Баллы за активность в хабах, публикации, комментарии и реакции</small>
+                </section>
+                <section className="profile-card reputation-card">
+                  <p className="sidebar-label">ПРАКТИКА</p>
+                  <strong>Общая статистика</strong>
+                  <div className="practice-metrics">
+                    <span>
+                      <b>{profile.stats.completedSessionsCount}</b> завершённых занятий
+                    </span>
+                    <span>
+                      <b>{profile.stats.reviewsCount}</b> отзывов
+                    </span>
+                    <span>
+                      <b>{profile.stats.uniqueLearnersCount}</b> уникальных учеников
+                    </span>
+                  </div>
+                </section>
+                {!isOwnProfile && profile.resumeUrl && (
+                  <a className="resume-link" href={profile.resumeUrl}>
+                    Посмотреть резюме кандидата →
+                  </a>
+                )}
+              </aside>
+            </div>
+          </>
+        )}
       </main>
 
       <footer className="profile-footer">
@@ -323,3 +511,4 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 }
 
 export default ProfilePage;
+
