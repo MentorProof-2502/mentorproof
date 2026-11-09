@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models import Profile, User  # noqa: F401
+from app.models import Category, Profile, SkillTag, User  # noqa: F401
 
 config = context.config
 
