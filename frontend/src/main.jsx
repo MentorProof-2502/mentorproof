@@ -6,9 +6,14 @@ import "./reset.css";
 
 const isOwnProfile = window.location.pathname === "/profile";
 const isPublicProfile = window.location.pathname.startsWith("/users/");
+const authMode = window.location.pathname === "/register" ? "register" : "login";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    {isOwnProfile || isPublicProfile ? <ProfilePage isOwnProfile={isOwnProfile} /> : <AuthApp />}
+    {isOwnProfile || isPublicProfile ? (
+      <ProfilePage isOwnProfile={isOwnProfile} />
+    ) : (
+      <AuthApp initialMode={authMode} />
+    )}
   </StrictMode>
 );
