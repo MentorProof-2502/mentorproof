@@ -333,3 +333,45 @@ def test_update_my_profile_forbidden_field(client):
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_update_my_profile_invalid_avatar_url(client):
+    user_data = {
+        "email": "badavatar@example.com",
+        "password": "StrongPass123",
+        "displayName": "Test User",
+        "acceptedTerms": True,
+    }
+
+    client.post("/api/v1/auth/register", json=user_data)
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"email": user_data["email"], "password": user_data["password"]},
+    )
+    access_token = login_response.json()["accessToken"]
+
+    response = client.patch(
+        "/api/v1/users/me/profile",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"avatarUrl": "not-a-valid-url"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_get_public_profile_invalid_uuid(client):
+    response = client.get("/api/v1/users/not-a-uuid")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_unknown_route_returns_unified_error_format(client):
+    response = client.get("/api/v1/unknown-endpoint")
+
+    assert response.status_code == 404
+    data = response.json()
+    assert "error" in data
+    assert data["error"]["code"] == "NOT_FOUND"
+    assert "requestId" in data["error"]
