@@ -8,7 +8,7 @@ COMPOSE_CMD = $(COMPOSE)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps shell-backend shell-db clean
+.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps migrate seed shell-backend shell-db clean
 
 help: ## Показать список команд
 	@echo "MentorProof — локальная разработка"
@@ -23,6 +23,8 @@ help: ## Показать список команд
 	@echo "  make logs-db         логи PostgreSQL"
 	@echo "  make build           пересобрать образы"
 	@echo "  make deps            обновить node_modules после изменения package-lock.json"
+	@echo "  make migrate         применить миграции базы данных"
+	@echo "  make seed            загрузить хабы, навыки и стартовые публикации"
 	@echo "  make config          проверить compose-конфиг"
 	@echo "  make shell-backend   shell внутри backend"
 	@echo "  make shell-db        shell внутри PostgreSQL"
@@ -63,6 +65,12 @@ build: env ## Пересобрать образы
 
 deps: env ## Обновить node_modules после изменения package-lock.json
 	$(COMPOSE_CMD) run --rm --no-deps frontend npm ci --no-audit --no-fund
+
+migrate: env ## Применить миграции базы данных
+	$(COMPOSE_CMD) run --rm backend alembic upgrade head
+
+seed: env ## Загрузить хабы, навыки и стартовые публикации
+	$(COMPOSE_CMD) run --rm backend sh -c 'alembic upgrade head && python scripts/seed_data.py'
 
 shell-backend: env ## Shell внутри backend
 	$(COMPOSE_CMD) exec backend sh

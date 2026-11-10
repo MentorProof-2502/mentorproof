@@ -67,6 +67,11 @@ jobs:
       - name: Run migrations
         run: alembic upgrade head
 
+      - name: Seed data (idempotency check)
+        run: |
+          python scripts/seed_data.py
+          python scripts/seed_data.py
+
       - name: Run tests
         run: pytest -v
 
