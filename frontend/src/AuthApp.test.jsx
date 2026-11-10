@@ -106,6 +106,9 @@ describe("AuthApp", () => {
     fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Алекс" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "dup@example.com" } });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secure-pass" } });
+    fireEvent.change(screen.getByLabelText("Подтверждение пароля"), {
+      target: { value: "secure-pass" },
+    });
     fireEvent.click(screen.getByLabelText(/Я принимаю условия использования/));
     fireEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 

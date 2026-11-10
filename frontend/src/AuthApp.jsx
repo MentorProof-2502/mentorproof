@@ -31,11 +31,7 @@ function validateAuthForm(values, isRegister) {
     errors.password = "Пароль должен содержать от 8 до 128 символов";
   }
 
-  if (
-    isRegister &&
-    values.confirmPassword.length > 0 &&
-    values.confirmPassword !== values.password
-  ) {
+  if (isRegister && values.confirmPassword !== values.password) {
     errors.confirmPassword = "Пароли не совпадают";
   }
 

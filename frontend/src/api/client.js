@@ -46,7 +46,9 @@ export class ApiError extends Error {
   }
 }
 
-async function tryRefreshTokens() {
+let refreshPromise = null;
+
+async function performRefreshTokens() {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
     return false;
@@ -70,6 +72,15 @@ async function tryRefreshTokens() {
   } catch {
     return false;
   }
+}
+
+async function tryRefreshTokens() {
+  if (!refreshPromise) {
+    refreshPromise = performRefreshTokens().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
 }
 
 export async function apiRequest(path, options = {}) {
