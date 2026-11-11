@@ -54,25 +54,16 @@ class InMemoryCatalogRepository:
         skills = [
             skill
             for skill in self._skills.values()
-            if skill.status == "active"
-            and skill.category_id in self._categories
+            if skill.status == "active" and skill.category_id in self._categories
         ]
 
         if category_id is not None:
-            skills = [
-                skill
-                for skill in skills
-                if skill.category_id == category_id
-            ]
+            skills = [skill for skill in skills if skill.category_id == category_id]
 
         if query:
             search_query = query.strip().casefold()
 
-            skills = [
-                skill
-                for skill in skills
-                if search_query in skill.name.casefold()
-            ]
+            skills = [skill for skill in skills if search_query in skill.name.casefold()]
 
         skills.sort(
             key=lambda skill: (
@@ -83,27 +74,19 @@ class InMemoryCatalogRepository:
 
         if cursor is not None:
             cursor_index = next(
-                (
-                    index
-                    for index, skill in enumerate(skills)
-                    if skill.id == cursor
-                ),
+                (index for index, skill in enumerate(skills) if skill.id == cursor),
                 None,
             )
 
             if cursor_index is None:
                 raise ValueError("Некорректный cursor")
 
-            skills = skills[cursor_index + 1:]
+            skills = skills[cursor_index + 1 :]
 
         has_more = len(skills) > limit
         result = skills[:limit]
 
-        next_cursor = (
-            str(result[-1].id)
-            if has_more and result
-            else None
-        )
+        next_cursor = str(result[-1].id) if has_more and result else None
 
         return result, next_cursor
 

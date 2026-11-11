@@ -21,6 +21,7 @@ async def get_categories() -> list[dict]:
         for category in categories
     ]
 
+
 async def get_category_by_id(category_id: UUID) -> dict:
     """Получить категорию по идентификатору."""
 
@@ -39,6 +40,7 @@ async def get_category_by_id(category_id: UUID) -> dict:
         "description": category.description,
         "parentId": category.parent_id,
     }
+
 
 async def get_skills(
     category_id: UUID | None = None,
@@ -69,15 +71,14 @@ async def get_skills(
         ) from exc
 
     categories = await catalog_repository.list_categories()
-    categories_by_id = {
-        category.id: category
-        for category in categories
-    }
+    categories_by_id = {category.id: category for category in categories}
 
     items = []
 
     for skill in skills:
-        category = categories_by_id[skill.category_id]
+        category = categories_by_id.get(skill.category_id)
+        if category is None:
+            continue
 
         items.append(
             {
@@ -113,9 +114,7 @@ async def get_skill_by_id(skill_id: UUID) -> dict:
             message="Навык не найден",
         )
 
-    category = await catalog_repository.get_category_by_id(
-        skill.category_id
-    )
+    category = await catalog_repository.get_category_by_id(skill.category_id)
 
     if category is None:
         raise AppError(

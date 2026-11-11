@@ -16,7 +16,6 @@ from app.services.catalog_service import (
     get_skills,
 )
 
-
 router = APIRouter(prefix="/api/v1", tags=["catalog"])
 
 
@@ -37,10 +36,10 @@ async def read_category(categoryId: UUID):
 
 @router.get("/skills", response_model=SkillListResponse)
 async def read_skills(
-    categoryId: UUID | None = Query(default=None),
+    categoryId: UUID | None = None,
     query: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=20, ge=1, le=100),
-    cursor: UUID | None = Query(default=None),
+    cursor: UUID | None = None,
 ):
     """Получить список навыков с фильтрацией и пагинацией."""
     return await get_skills(
