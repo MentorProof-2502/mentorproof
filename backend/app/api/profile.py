@@ -1,4 +1,3 @@
-
 """User profile endpoints."""
 
 from uuid import UUID

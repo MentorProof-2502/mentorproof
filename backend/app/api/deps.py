@@ -2,11 +2,12 @@
 
 from uuid import UUID
 
+import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.errors import AppError
-from app.core.security import decode_token
+from app.core.security import decode_token, is_token_revoked
 from app.repositories.user_repository import UserRecord, user_repository
 
 http_bearer = HTTPBearer(auto_error=False)
@@ -27,12 +28,12 @@ async def get_current_user(
 
     try:
         payload = decode_token(token)
-    except Exception as err:
+    except (jwt.PyJWTError, ValueError) as err:
         raise AppError(
             status_code=401,
             code="INVALID_TOKEN",
-            message=f"Недействительный или истёкший токен: {err}",
-        )
+            message="Недействительный или истёкший токен",
+        ) from err
 
     # Проверка типа токена: эндпоинты требуют access-токен
     token_type = payload.get("type")
@@ -41,6 +42,13 @@ async def get_current_user(
             status_code=401,
             code="INVALID_TOKEN_TYPE",
             message="Переданный токен не является access-токеном",
+        )
+
+    if is_token_revoked(payload):
+        raise AppError(
+            status_code=401,
+            code="TOKEN_REVOKED",
+            message="Токен был отозван",
         )
 
     user_id_raw = payload.get("sub")
@@ -76,4 +84,3 @@ async def get_current_user(
         )
 
     return user
-

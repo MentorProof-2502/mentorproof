@@ -1,10 +1,9 @@
-
 """Pydantic-схемы для профиля пользователя."""
 
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -16,6 +15,14 @@ class ProfileUpdateRequest(BaseModel):
     avatarUrl: str | None = Field(default=None, max_length=2048)
     bio: str | None = Field(default=None, max_length=500)
     location: str | None = Field(default=None, max_length=100)
+
+    @field_validator("avatarUrl")
+    @classmethod
+    def validate_avatar_url(cls, value: str | None) -> str | None:
+        if value is not None and value != "":
+            if not (value.startswith("http://") or value.startswith("https://")):
+                raise ValueError("Ссылка на аватар должна начинаться с http:// или https://")
+        return value
 
 
 class ProfileResponse(BaseModel):
