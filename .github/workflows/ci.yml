@@ -72,8 +72,20 @@ jobs:
           python scripts/seed_data.py
           python scripts/seed_data.py
 
-      - name: Run tests
-        run: pytest -v
+      - name: Tests · health
+        run: pytest -v tests/test_health.py
+
+      - name: Tests · auth
+        run: pytest -v tests/test_auth.py
+
+      - name: Tests · profile
+        run: pytest -v tests/test_profile.py
+
+      - name: Tests · models
+        run: pytest -v tests/test_models.py
+
+      - name: Tests · database
+        run: pytest -v tests/test_database.py
 
   frontend:
     name: Frontend · lint, tests, build
@@ -99,8 +111,11 @@ jobs:
       - name: ESLint
         run: npm run lint
 
-      - name: Unit tests
-        run: npm test
+      - name: Tests · auth app
+        run: npm test -- src/AuthApp.test.jsx
+
+      - name: Tests · profile page
+        run: npm test -- src/pages/ProfilePage/ProfilePage.test.jsx
 
       - name: Build
         run: npm run build
