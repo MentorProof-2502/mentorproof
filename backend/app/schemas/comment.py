@@ -1,0 +1,39 @@
+"""Схемы комментариев."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.post import PostAuthorResponse
+
+
+class CommentCreateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    content: str = Field(min_length=1)
+    parentId: UUID | None = None
+
+
+class CommentResponse(BaseModel):
+    id: UUID
+    postId: UUID
+    authorId: UUID
+    parentId: UUID | None
+    content: str
+    reactionsCount: int
+    createdAt: datetime
+
+
+class CommentListItemResponse(BaseModel):
+    id: UUID
+    postId: UUID
+    parentId: UUID | None
+    author: PostAuthorResponse
+    content: str
+    reactionsCount: int
+    createdAt: datetime
+
+
+class CommentListResponse(BaseModel):
+    items: list[CommentListItemResponse]

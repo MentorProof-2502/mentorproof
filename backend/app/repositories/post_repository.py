@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
+from app.repositories.comment_repository import comment_repository
+
 
 @dataclass
 class PostRecord:
@@ -52,8 +54,7 @@ class InMemoryPostRepository:
         return self._posts.get(post_id)
 
     async def count_comments(self, post_id: UUID) -> int:
-        # TODO: считать комментарии из хранилища Comment, когда оно появится.
-        return 0
+        return await comment_repository.count_by_post(post_id)
 
     async def list_posts(
         self,

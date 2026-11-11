@@ -1,0 +1,78 @@
+"""Бизнес-логика комментариев."""
+
+from uuid import UUID
+
+from app.core.errors import AppError
+from app.repositories.comment_repository import comment_repository
+from app.repositories.post_repository import post_repository
+from app.repositories.user_repository import UserRecord, user_repository
+from app.schemas.comment import CommentCreateRequest
+
+
+async def _ensure_post(post_id: UUID) -> None:
+    post = await post_repository.get_by_id(post_id)
+    if post is None or post.status != "published":
+        raise AppError(404, "POST_NOT_FOUND", "Публикация не найдена")
+
+
+async def list_comments(post_id: UUID) -> dict:
+    await _ensure_post(post_id)
+    items = []
+    for comment in await comment_repository.list_by_post(post_id):
+        user = await user_repository.get_by_id(comment.author_id)
+        items.append(
+            {
+                "id": comment.id,
+                "postId": comment.post_id,
+                "parentId": comment.parent_id,
+                "author": {
+                    "id": comment.author_id,
+                    "displayName": user.display_name if user else "Неизвестный пользователь",
+                    "avatarUrl": user.avatar_url if user else None,
+                },
+                "content": comment.content,
+                "reactionsCount": 0,  # TODO: реакции на комментарии вне задачи BACKEND-8
+                "createdAt": comment.created_at,
+            }
+        )
+    return {"items": items}
+
+
+async def create_comment(
+    post_id: UUID,
+    data: CommentCreateRequest,
+    current_user: UserRecord,
+) -> dict:
+    await _ensure_post(post_id)
+
+    if data.parentId is not None:
+        parent = await comment_repository.get_by_id(data.parentId)
+        if parent is None or parent.post_id != post_id or parent.status != "published":
+            raise AppError(
+                404, "PARENT_COMMENT_NOT_FOUND", "Родительский комментарий не найден"
+            )
+
+    comment = await comment_repository.create(
+        post_id=post_id,
+        author_id=current_user.id,  # всегда из токена, не из тела запроса
+        parent_id=data.parentId,
+        content=data.content,
+    )
+    return {
+        "id": comment.id,
+        "postId": comment.post_id,
+        "authorId": comment.author_id,
+        "parentId": comment.parent_id,
+        "content": comment.content,
+        "reactionsCount": 0,
+        "createdAt": comment.created_at,
+    }
+
+
+async def delete_comment(comment_id: UUID, current_user: UserRecord) -> None:
+    comment = await comment_repository.get_by_id(comment_id)
+    if comment is None or comment.status != "published":
+        raise AppError(404, "COMMENT_NOT_FOUND", "Комментарий не найден")
+    if comment.author_id != current_user.id:
+        raise AppError(403, "FORBIDDEN", "Можно удалять только свои комментарии")
+    await comment_repository.mark_deleted(comment_id)
