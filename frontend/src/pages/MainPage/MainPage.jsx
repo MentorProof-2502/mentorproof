@@ -217,6 +217,16 @@ function MainPage() {
       <div className={notice ? "page-toast visible" : "page-toast"} role="status">
         {notice}
       </div>
+
+      {isCreateOpen && (
+        <CreatePostModal
+          onClose={() => setIsCreateOpen(false)}
+          onCreated={() => {
+            setIsCreateOpen(false);
+            showIntegrationNotice("Публикация создана.");
+          }}
+        />
+      )}
     </div>
   );
 }
