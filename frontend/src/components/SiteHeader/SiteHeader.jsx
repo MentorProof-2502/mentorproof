@@ -69,9 +69,14 @@ export default function SiteHeader({ user = null, beta = true, children }) {
           (user ? (
             <UserActions user={user} />
           ) : (
-            <a className="site-header__login" href="/login">
-              Войти
-            </a>
+            <>
+              <a className="site-header__login" href="/login">
+                Войти
+              </a>
+              <a className="site-header__register" href="/register">
+                Зарегистрироваться
+              </a>
+            </>
           ))}
       </div>
     </header>
