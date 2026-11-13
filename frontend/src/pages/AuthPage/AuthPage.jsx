@@ -46,7 +46,7 @@ function navigateTo(path) {
   window.location.assign(path);
 }
 
-function AuthPage({ initialMode = "login", navigate = navigateTo }) {
+function AuthPage({ initialMode = "login", navigate = null }) {
   const auth = useAuth();
   const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
@@ -72,13 +72,17 @@ function AuthPage({ initialMode = "login", navigate = navigateTo }) {
 
   const switchMode = () => {
     const nextIsRegister = !isRegister;
+    const nextPath = nextIsRegister ? "/register" : "/login";
     setIsRegister(nextIsRegister);
     setValues(initialValues);
     setErrors({});
     setMessage("");
     setShowPassword(false);
-    if (typeof window !== "undefined" && window.history?.pushState) {
-      window.history.pushState({}, "", nextIsRegister ? "/register" : "/login");
+
+    if (navigate) {
+      navigate(nextPath);
+    } else if (typeof window !== "undefined" && window.history?.pushState) {
+      window.history.pushState({}, "", nextPath);
     }
   };
 
@@ -123,7 +127,7 @@ function AuthPage({ initialMode = "login", navigate = navigateTo }) {
       setMessage(
         isRegister ? "Аккаунт создан. Переходим в профиль..." : "Вход выполнен. Переходим в профиль...",
       );
-      navigate("/profile");
+      (navigate ?? navigateTo)("/profile");
     } catch (error) {
       if (error?.code === "EMAIL_ALREADY_EXISTS") {
         setErrors((current) => ({ ...current, email: error.message }));
@@ -330,10 +334,10 @@ function AuthPage({ initialMode = "login", navigate = navigateTo }) {
               </button>
               {isRegister && (
                 <aside className="email-confirmation">
-                  <strong>✉&nbsp; Затем подтвердите email</strong>
+                  <strong>✉&nbsp; Аккаунт активируется сразу</strong>
                   <span>
-                    Отправим ссылку на указанный адрес. Учётная запись станет активной после
-                    перехода по ссылке.
+                    После регистрации вы автоматически войдёте в профиль и сможете продолжить
+                    работу.
                   </span>
                 </aside>
               )}

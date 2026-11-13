@@ -131,6 +131,16 @@ describe("AuthPage", () => {
     });
   });
 
+  it("переключает режим через navigate, чтобы не расходиться с роутером", () => {
+    const navigate = vi.fn();
+
+    render(<AuthPage navigate={navigate} />);
+    fireEvent.click(screen.getByRole("button", { name: "Создать аккаунт" }));
+
+    expect(navigate).toHaveBeenCalledWith("/register");
+    expect(screen.getByRole("heading", { name: "Начнём с знакомства" })).toBeInTheDocument();
+  });
+
   it("открывает регистрацию напрямую для маршрута /register", () => {
     render(<AuthPage initialMode="register" />);
 

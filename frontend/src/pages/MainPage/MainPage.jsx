@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CategoryTabs from "../../components/CategoryTabs/CategoryTabs.jsx";
 import CreatePostModal from "../../components/CreatePostModal.jsx";
 import HeroSearch from "../../components/HeroSearch/HeroSearch.jsx";
@@ -21,6 +21,7 @@ function MainPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const filterLoadingTimer = useRef(null);
   const currentUser = auth?.user
     ? {
         displayName: auth.user.displayName || auth.user.email,
@@ -67,18 +68,30 @@ function MainPage() {
 
   const visiblePosts = filteredPosts.slice(0, visibleCount);
 
-  function selectCategory(categoryId) {
+  useEffect(() => {
+    return () => {
+      if (filterLoadingTimer.current) {
+        window.clearTimeout(filterLoadingTimer.current);
+      }
+    };
+  }, []);
+
+  function simulateFilterLoading(nextAction) {
+    if (filterLoadingTimer.current) {
+      window.clearTimeout(filterLoadingTimer.current);
+    }
     setIsLoading(true);
-    setActiveCategory(categoryId);
+    nextAction();
     setVisibleCount(PAGE_SIZE);
-    window.setTimeout(() => setIsLoading(false), 260);
+    filterLoadingTimer.current = window.setTimeout(() => setIsLoading(false), 260);
+  }
+
+  function selectCategory(categoryId) {
+    simulateFilterLoading(() => setActiveCategory(categoryId));
   }
 
   function selectSkill(skillId) {
-    setIsLoading(true);
-    setActiveSkill(skillId);
-    setVisibleCount(PAGE_SIZE);
-    window.setTimeout(() => setIsLoading(false), 260);
+    simulateFilterLoading(() => setActiveSkill(skillId));
   }
 
   function resetFilters() {
