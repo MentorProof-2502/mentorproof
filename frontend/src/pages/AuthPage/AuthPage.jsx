@@ -1,11 +1,14 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { loginUser, registerUser } from "../../api/client.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
 import "./AuthPage.css";
 
 const initialValues = {
   displayName: "",
   email: "",
   password: "",
+  confirmPassword: "",
   acceptedTerms: false,
 };
 
@@ -28,6 +31,10 @@ function validateAuthForm(values, isRegister) {
     errors.password = "Пароль должен содержать от 8 до 128 символов";
   }
 
+  if (isRegister && values.confirmPassword !== values.password) {
+    errors.confirmPassword = "Пароли не совпадают";
+  }
+
   if (isRegister && !values.acceptedTerms) {
     errors.acceptedTerms = "Необходимо принять условия использования";
   }
@@ -35,13 +42,23 @@ function validateAuthForm(values, isRegister) {
   return errors;
 }
 
-function AuthPage() {
-  const [isRegister, setIsRegister] = useState(false);
+function navigateTo(path) {
+  window.location.assign(path);
+}
+
+function AuthPage({ initialMode = "login", navigate = navigateTo }) {
+  const auth = useAuth();
+  const [isRegister, setIsRegister] = useState(initialMode === "register");
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const formTitleId = useId();
+
+  useEffect(() => {
+    setIsRegister(initialMode === "register");
+  }, [initialMode]);
 
   const updateValue = (event) => {
     const { name, type, checked, value } = event.target;
@@ -54,23 +71,67 @@ function AuthPage() {
   };
 
   const switchMode = () => {
-    setIsRegister((current) => !current);
+    const nextIsRegister = !isRegister;
+    setIsRegister(nextIsRegister);
     setValues(initialValues);
     setErrors({});
     setMessage("");
     setShowPassword(false);
+    if (typeof window !== "undefined" && window.history?.pushState) {
+      window.history.pushState({}, "", nextIsRegister ? "/register" : "/login");
+    }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const nextErrors = validateAuthForm(values, isRegister);
     setErrors(nextErrors);
     setMessage("");
 
-    if (Object.keys(nextErrors).length === 0) {
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const email = values.email.trim();
+      const password = values.password;
+
+      if (isRegister) {
+        if (auth?.register) {
+          await auth.register({
+            email,
+            password,
+            displayName: values.displayName.trim(),
+            acceptedTerms: values.acceptedTerms,
+          });
+        } else {
+          await registerUser({
+            email,
+            password,
+            displayName: values.displayName.trim(),
+            acceptedTerms: values.acceptedTerms,
+          });
+          await loginUser({ email, password });
+        }
+      } else if (auth?.login) {
+        await auth.login({ email, password });
+      } else {
+        await loginUser({ email, password });
+      }
+
       setMessage(
-        "Демо-режим: данные прошли клиентскую проверку. Подключение к API выполняется отдельной задачей.",
+        isRegister ? "Аккаунт создан. Переходим в профиль..." : "Вход выполнен. Переходим в профиль...",
       );
+      navigate("/profile");
+    } catch (error) {
+      if (error?.code === "EMAIL_ALREADY_EXISTS") {
+        setErrors((current) => ({ ...current, email: error.message }));
+      } else {
+        setMessage(error?.message || "Не удалось выполнить запрос. Попробуйте позже.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -91,7 +152,9 @@ function AuthPage() {
             <p className="intro-tag">Сообщество взаимного обучения</p>
             <div className="intro-copy">
               <h1>
-                {isRegister ? "Не знать — нормально. Разбираться вместе — лучше." : "Учиться — вместе. Расти — на практике."}
+                {isRegister
+                  ? "Не знать — нормально. Разбираться вместе — лучше."
+                  : "Учиться — вместе. Расти — на практике."}
               </h1>
               <p>
                 {isRegister
@@ -105,9 +168,21 @@ function AuthPage() {
             </div>
 
             <ul className="intro-benefits">
-              <li>Спросить<br />без неловкости</li>
-              <li>Потренироваться<br />на своей задаче</li>
-              <li>Подтвердить<br />конкретный навык</li>
+              <li>
+                Спросить
+                <br />
+                без неловкости
+              </li>
+              <li>
+                Потренироваться
+                <br />
+                на своей задаче
+              </li>
+              <li>
+                Подтвердить
+                <br />
+                конкретный навык
+              </li>
             </ul>
           </aside>
 
@@ -160,7 +235,9 @@ function AuthPage() {
                   aria-describedby={errors.email ? "email-error" : undefined}
                 />
                 {errors.email && (
-                  <p className="field-error" id="email-error" role="alert">{errors.email}</p>
+                  <p className="field-error" id="email-error" role="alert">
+                    {errors.email}
+                  </p>
                 )}
               </div>
 
@@ -190,12 +267,38 @@ function AuthPage() {
                   </button>
                 </div>
                 {!errors.password && isRegister && (
-                  <p className="field-hint" id="password-hint">От 8 до 128 символов</p>
+                  <p className="field-hint" id="password-hint">
+                    От 8 до 128 символов
+                  </p>
                 )}
                 {errors.password && (
-                  <p className="field-error" id="password-error" role="alert">{errors.password}</p>
+                  <p className="field-error" id="password-error" role="alert">
+                    {errors.password}
+                  </p>
                 )}
               </div>
+
+              {isRegister && (
+                <div className="field">
+                  <label htmlFor="confirmPassword">Подтверждение пароля</label>
+                  <input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Повторите пароль"
+                    value={values.confirmPassword}
+                    onChange={updateValue}
+                    aria-invalid={Boolean(errors.confirmPassword)}
+                    aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
+                  />
+                  {errors.confirmPassword && (
+                    <p className="field-error" id="confirmPassword-error" role="alert">
+                      {errors.confirmPassword}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {isRegister && (
                 <div className="terms-block">
@@ -208,7 +311,10 @@ function AuthPage() {
                       aria-invalid={Boolean(errors.acceptedTerms)}
                       aria-describedby={errors.acceptedTerms ? "terms-error" : undefined}
                     />
-                    <span>Я принимаю условия Пользовательского соглашения и подтверждаю ознакомление с Политикой конфиденциальности.</span>
+                    <span>
+                      Я принимаю условия Пользовательского соглашения и подтверждаю ознакомление с
+                      Политикой конфиденциальности.
+                    </span>
                   </label>
                   {errors.acceptedTerms && (
                     <p className="field-error" id="terms-error" role="alert">
@@ -218,17 +324,24 @@ function AuthPage() {
                 </div>
               )}
 
-              <button className="primary-button" type="submit">
+              <button className="primary-button" type="submit" disabled={isSubmitting}>
                 {isRegister ? "Зарегистрироваться" : "Войти"}
                 {isRegister && <span aria-hidden="true">→</span>}
               </button>
               {isRegister && (
                 <aside className="email-confirmation">
                   <strong>✉&nbsp; Затем подтвердите email</strong>
-                  <span>Отправим ссылку на указанный адрес. Учётная запись станет активной после перехода по ссылке.</span>
+                  <span>
+                    Отправим ссылку на указанный адрес. Учётная запись станет активной после
+                    перехода по ссылке.
+                  </span>
                 </aside>
               )}
-              {message && <p className="form-message" role="status">{message}</p>}
+              {message && (
+                <p className="form-message" role="status">
+                  {message}
+                </p>
+              )}
             </form>
           </section>
         </section>
