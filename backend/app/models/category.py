@@ -36,6 +36,7 @@ class Category(TimestampMixin, Base):
         PG_UUID(as_uuid=True),
         ForeignKey("categories.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
 
     parent: Mapped["Category | None"] = relationship(

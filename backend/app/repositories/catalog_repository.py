@@ -104,7 +104,11 @@ class PostgresCatalogRepository:
         cursor: UUID | None = None,
         session: AsyncSession | None = None,
     ) -> tuple[list[SkillRecord], str | None]:
-        """Вернуть отфильтрованный список активных навыков с пагинацией."""
+        """Вернуть отфильтрованный список активных навыков с пагинацией.
+
+        Raises:
+            ValueError: Если ``limit < 1`` или передан некорректный ``cursor``.
+        """
         if session is not None:
             return await self._list_skills(
                 session,
@@ -130,6 +134,9 @@ class PostgresCatalogRepository:
         limit: int = 20,
         cursor: UUID | None = None,
     ) -> tuple[list[SkillRecord], str | None]:
+        if limit < 1:
+            raise ValueError("limit должен быть больше 0")
+
         stmt = select(SkillTag).where(SkillTag.status == "active")
 
         if category_id is not None:
@@ -138,12 +145,20 @@ class PostgresCatalogRepository:
         if query:
             search_query = query.strip()
             if search_query:
-                stmt = stmt.where(SkillTag.name.ilike(f"%{search_query}%"))
+                escaped_query = (
+                    search_query.replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_")
+                )
+                stmt = stmt.where(SkillTag.name.ilike(f"%{escaped_query}%", escape="\\"))
 
         if cursor is not None:
-            # Проверяем существование курсора
+            # Проверяем существование активного навыка для курсора
             cursor_check = await session.execute(
-                select(SkillTag.id).where(SkillTag.id == cursor)
+                select(SkillTag.id).where(
+                    SkillTag.id == cursor,
+                    SkillTag.status == "active",
+                )
             )
             if cursor_check.scalar_one_or_none() is None:
                 raise ValueError("Некорректный cursor")
