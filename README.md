@@ -55,6 +55,29 @@ make clean               # Linux / macOS
 
 Подробнее — в [`infra/README.md`](infra/README.md).
 
+## Проверки до push
+
+После `docker compose up -d --build --wait` все проверки можно запускать внутри
+контейнеров — локальная установка Python или Node.js не требуется.
+
+| Задача | Linux / macOS | Windows и любая ОС с Docker Compose |
+| --- | --- | --- |
+| Все проверки как в CI | `make check` | `docker compose exec -T backend ruff check .`<br>`docker compose exec -T backend ruff format --check .`<br>`docker compose exec -T backend mypy app scripts`<br>`docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend pytest -v`<br>`docker compose exec -T frontend npm run lint`<br>`docker compose exec -T frontend npm test`<br>`docker compose exec -T frontend npm run build` |
+| Автоисправление | `make fix` | `docker compose exec -T backend ruff check --fix .`<br>`docker compose exec -T backend ruff format .`<br>`docker compose exec -T frontend npm run lint -- --fix` |
+| Все тесты | `make test` | `docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend pytest -v`<br>`docker compose exec -T frontend npm test` |
+
+Для автоматического форматирования перед каждым коммитом установите `pre-commit`
+один раз на машине, где выполняете коммиты:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Хуки используют уже запущенные Docker-контейнеры: Ruff исправляет Python-код, а
+ESLint — JavaScript/JSX. Для форматирования при сохранении добавлены рекомендуемые
+настройки и расширения VS Code в `.vscode/`.
+
 ## Структура проекта
 
 ```text

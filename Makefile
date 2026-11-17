@@ -5,10 +5,11 @@ COMPOSE ?= docker compose
 COMPOSE_FILE ?= infra/docker-compose.dev.yml
 ENV_FILE ?= .env
 COMPOSE_CMD = $(COMPOSE)
+TEST_DATABASE_URL ?= postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps shell-backend shell-db clean
+.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps shell-backend shell-db check fix test backend-check frontend-check backend-test frontend-test clean
 
 help: ## Показать список команд
 	@echo "MentorProof — локальная разработка"
@@ -16,6 +17,9 @@ help: ## Показать список команд
 	@echo "  make up              собрать и запустить стенд"
 	@echo "  make down            остановить стенд (данные сохраняются)"
 	@echo "  make restart         перезапустить стенд"
+	@echo "  make check           запустить все проверки как в CI"
+	@echo "  make fix             автоматически исправить форматирование и lint"
+	@echo "  make test            запустить все тесты в контейнерах"
 	@echo "  make ps              статус контейнеров и healthcheck"
 	@echo "  make logs            логи всех сервисов"
 	@echo "  make logs-backend    логи backend"
@@ -63,6 +67,32 @@ build: env ## Пересобрать образы
 
 deps: env ## Обновить node_modules после изменения package-lock.json
 	$(COMPOSE_CMD) run --rm --no-deps frontend npm ci --no-audit --no-fund
+
+check: backend-check frontend-check ## Запустить lint, typecheck, tests и build как в CI
+
+backend-check: env ## Проверки backend внутри контейнера
+	$(COMPOSE_CMD) exec -T backend ruff check .
+	$(COMPOSE_CMD) exec -T backend ruff format --check .
+	$(COMPOSE_CMD) exec -T backend mypy app scripts
+	$(COMPOSE_CMD) exec -T -e TEST_DATABASE_URL=$(TEST_DATABASE_URL) backend pytest -v
+
+frontend-check: env ## Проверки frontend внутри контейнера
+	$(COMPOSE_CMD) exec -T frontend npm run lint
+	$(COMPOSE_CMD) exec -T frontend npm test
+	$(COMPOSE_CMD) exec -T frontend npm run build
+
+fix: env ## Автоматически исправить форматирование и lint
+	$(COMPOSE_CMD) exec -T backend ruff check --fix .
+	$(COMPOSE_CMD) exec -T backend ruff format .
+	$(COMPOSE_CMD) exec -T frontend npm run lint -- --fix
+
+test: backend-test frontend-test ## Запустить все тесты внутри контейнеров
+
+backend-test: env ## Тесты backend
+	$(COMPOSE_CMD) exec -T -e TEST_DATABASE_URL=$(TEST_DATABASE_URL) backend pytest -v
+
+frontend-test: env ## Тесты frontend
+	$(COMPOSE_CMD) exec -T frontend npm test
 
 shell-backend: env ## Shell внутри backend
 	$(COMPOSE_CMD) exec backend sh

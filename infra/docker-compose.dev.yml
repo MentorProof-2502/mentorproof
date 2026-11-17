@@ -24,6 +24,8 @@ services:
     build:
       context: ../backend
       dockerfile: Dockerfile
+      args:
+        INSTALL_DEV: "true"
     container_name: mentorproof-backend
     env_file:
       - ../.env
@@ -34,14 +36,21 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mentorproof}:${POSTGRES_PASSWORD:-mentorproof}@db:5432/${POSTGRES_DB:-mentorproof}
     volumes:
       - ../backend/app:/app/app:ro
-      - ../backend/alembic:/app/alembic
+      - ../backend/alembic:/app/alembic:ro
       - ../backend/scripts:/app/scripts:ro
+      - ../backend/tests:/app/tests:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        alembic upgrade head
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     healthcheck:
       test:
         [
@@ -53,7 +62,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 10s
+      start_period: 30s
     restart: unless-stopped
 
   frontend:
