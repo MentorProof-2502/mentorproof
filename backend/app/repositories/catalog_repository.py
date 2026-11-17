@@ -10,7 +10,6 @@ from app.core.database import AsyncSessionLocal
 from app.models.category import Category
 from app.models.skill_tag import SkillTag
 
-
 @dataclass
 class CategoryRecord:
     """Запись тематической категории."""
@@ -178,6 +177,28 @@ class PostgresCatalogRepository:
 
         return records, next_cursor
 
+    async def get_skill_by_id(
+        self,
+        skill_id: UUID,
+        session: AsyncSession | None = None,
+    ) -> SkillRecord | None:
+        """Найти навык по идентификатору."""
+        if session is not None:
+            return await self._get_skill_by_id(session, skill_id)
+        async with AsyncSessionLocal() as s:
+            return await self._get_skill_by_id(s, skill_id)
+
+    async def _get_skill_by_id(
+        self,
+        session: AsyncSession,
+        skill_id: UUID,
+    ) -> SkillRecord | None:
+        stmt = select(SkillTag).where(SkillTag.id == skill_id)
+        result = await session.execute(stmt)
+        skill = result.scalar_one_or_none()
+        if skill is None:
+            return None
+        return self._skill_to_record(skill)
+
 
 catalog_repository = PostgresCatalogRepository()
-
