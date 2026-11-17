@@ -6,4 +6,3 @@ from app.models.skill_tag import SkillTag
 from app.models.user import User
 
 __all__ = ["Category", "Profile", "SkillTag", "User"]
-

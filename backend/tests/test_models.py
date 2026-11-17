@@ -188,4 +188,3 @@ def test_category_and_skill_tag_relationships():
     assert skill.category is root
     assert skill in root.skills
     assert skill.name == "Python"
-

@@ -56,4 +56,3 @@ class Category(TimestampMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-

@@ -33,7 +33,6 @@ class Base(DeclarativeBase):
     """Базовый класс для моделей SQLAlchemy."""
 
 
-
 class TimestampMixin:
     """Миксин с полями времени создания и последнего обновления записи."""
 

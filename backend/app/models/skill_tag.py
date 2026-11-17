@@ -52,4 +52,3 @@ class SkillTag(TimestampMixin, Base):
         "Category",
         back_populates="skills",
     )
-

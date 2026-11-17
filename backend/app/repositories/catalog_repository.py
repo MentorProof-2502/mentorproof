@@ -10,6 +10,7 @@ from app.core.database import AsyncSessionLocal
 from app.models.category import Category
 from app.models.skill_tag import SkillTag
 
+
 @dataclass
 class CategoryRecord:
     """Запись тематической категории."""
@@ -145,9 +146,7 @@ class PostgresCatalogRepository:
             search_query = query.strip()
             if search_query:
                 escaped_query = (
-                    search_query.replace("\\", "\\\\")
-                    .replace("%", "\\%")
-                    .replace("_", "\\_")
+                    search_query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 )
                 stmt = stmt.where(SkillTag.name.ilike(f"%{escaped_query}%", escape="\\"))
 
