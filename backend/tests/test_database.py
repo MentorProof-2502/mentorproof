@@ -12,9 +12,9 @@ os.environ.setdefault(
     "postgresql+asyncpg://test_user:test_pass@localhost:5432/test_db",
 )
 
-from app.core import database  # noqa: E402
-from app.core.config import Settings  # noqa: E402
-from app.core.database import AsyncSessionLocal, engine, get_db  # noqa: E402
+from app.core import database
+from app.core.config import Settings
+from app.core.database import AsyncSessionLocal, engine, get_db
 
 
 def test_settings_builds_async_url_from_components():
