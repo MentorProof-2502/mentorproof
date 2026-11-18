@@ -17,11 +17,15 @@ async def _ensure_post(post_id: UUID) -> None:
 
 async def list_comments(post_id: UUID) -> dict:
     await _ensure_post(post_id)
+    comments = await comment_repository.list_by_post(post_id)
+    authors = await user_repository.get_by_ids(
+        {comment.author_id for comment in comments if comment.status == "published"}
+    )
     items = []
-    for comment in await comment_repository.list_by_post(post_id):
+    for comment in comments:
         author = None
         if comment.status == "published":
-            user = await user_repository.get_by_id(comment.author_id)
+            user = authors.get(comment.author_id)
             author = {
                 "id": comment.author_id,
                 "displayName": user.display_name if user else "Неизвестный пользователь",
@@ -77,4 +81,5 @@ async def delete_comment(comment_id: UUID, current_user: UserRecord) -> None:
         raise AppError(404, "COMMENT_NOT_FOUND", "Комментарий не найден")
     if comment.author_id != current_user.id:
         raise AppError(403, "FORBIDDEN", "Можно удалять только свои комментарии")
-    await comment_repository.mark_deleted(comment_id)
+    if not await comment_repository.mark_deleted(comment_id, current_user.id):
+        raise AppError(404, "COMMENT_NOT_FOUND", "Комментарий не найден")

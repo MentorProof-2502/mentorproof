@@ -1,73 +1,93 @@
 import asyncio
-from datetime import UTC, datetime
-from unittest.mock import AsyncMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from fastapi.testclient import TestClient
+import pytest
 
+from app.core.database import AsyncSessionLocal
 from app.core.security import create_access_token
-from app.main import app
-from app.repositories.comment_repository import InMemoryCommentRepository
-from app.repositories.post_repository import InMemoryPostRepository
-from app.repositories.user_repository import UserRecord, user_repository
-from app.services import comment_service, post_service
+from app.models.category import Category
+from app.repositories.comment_repository import comment_repository
+from app.repositories.post_repository import post_repository
+from app.repositories.user_repository import user_repository
 
 
-def test_list_comments_preserves_deleted_ancestors_only_while_they_have_live_replies(
-    monkeypatch,
-):
-    author = UserRecord(
-        uuid4(), "member@example.com", "", "Участник", "user", "active", datetime.now(UTC)
-    )
-    posts = InMemoryPostRepository()
-    comments = InMemoryCommentRepository()
-    monkeypatch.setattr(comment_service, "post_repository", posts)
-    monkeypatch.setattr(post_service, "post_repository", posts)
-    monkeypatch.setattr(comment_service, "comment_repository", comments)
-    monkeypatch.setattr("app.repositories.post_repository.comment_repository", comments)
-    monkeypatch.setattr(user_repository, "get_by_id", AsyncMock(return_value=author))
-    monkeypatch.setattr(user_repository, "get_by_ids", AsyncMock(return_value={author.id: author}))
-    post = asyncio.run(posts.create(author.id, uuid4(), None, "Пост", "Текст"))
-    url = f"/api/v1/posts/{post.id}/comments"
+@pytest.fixture
+def comment_api(client):
+    async def seed():
+        author = await user_repository.create("member@example.com", "unused", "Участник")
+        other = await user_repository.create("other@example.com", "unused", "Другой")
+        category = Category(id=uuid4(), name="Программирование")
+        async with AsyncSessionLocal() as session:
+            session.add(category)
+            await session.commit()
+        post = await post_repository.create(author.id, category.id, None, "Пост", "Текст")
+        return author, other, post
+
+    author, other, post = asyncio.run(seed())
     headers = {"Authorization": f"Bearer {create_access_token(author.id)}"}
+    other_headers = {"Authorization": f"Bearer {create_access_token(other.id)}"}
+    url = f"/api/v1/posts/{post.id}/comments"
+    return client, url, headers, other_headers, author.id
 
-    with TestClient(app) as client:
 
-        def add_comment(content, parent_id=None):
-            response = client.post(
-                url, headers=headers, json={"content": content, "parentId": parent_id}
-            )
-            assert response.status_code == 201
-            return response.json()["id"]
+def test_list_comments_preserves_deleted_ancestors_only_while_they_have_live_replies(comment_api):
+    client, url, headers, _, author_id = comment_api
 
-        def delete_comment(comment_id):
-            response = client.delete(f"/api/v1/comments/{comment_id}", headers=headers)
-            assert response.status_code == 204
+    def add_comment(content, parent_id=None):
+        response = client.post(
+            url, headers=headers, json={"content": content, "parentId": parent_id}
+        )
+        assert response.status_code == 201
+        return response.json()["id"]
 
-        parent_id = add_comment("Удалённый текст")
-        middle_id = add_comment("Удалённый ответ", parent_id)
-        reply_id = add_comment("Живой ответ", middle_id)
-        leaf_id = add_comment("Удалённый без ответов")
-        delete_comment(parent_id)
-        delete_comment(middle_id)
-        delete_comment(leaf_id)
+    def delete_comment(comment_id):
+        response = client.delete(f"/api/v1/comments/{comment_id}", headers=headers)
+        assert response.status_code == 204
 
-        response = client.get(url)
-        assert response.status_code == 200
-        parent, middle, reply = response.json()["items"]
-        for expected_id, item in [(parent_id, parent), (middle_id, middle)]:
-            assert item["id"] == expected_id
-            assert item["status"] == "deleted"
-            assert item["author"] is None
-            assert item["content"] is None
-        assert middle["parentId"] == parent_id
-        assert reply["id"] == reply_id
-        assert reply["parentId"] == middle_id
-        assert reply["status"] == "published"
-        assert reply["author"]["id"] == str(author.id)
-        assert reply["content"] == "Живой ответ"
-        assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 1
+    parent_id = add_comment("Удалённый текст")
+    middle_id = add_comment("Удалённый ответ", parent_id)
+    reply_id = add_comment("Живой ответ", middle_id)
+    leaf_id = add_comment("Удалённый без ответов")
+    delete_comment(parent_id)
+    delete_comment(middle_id)
+    delete_comment(leaf_id)
 
-        delete_comment(reply_id)
-        assert client.get(url).json()["items"] == []
-        assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 0
+    stored = asyncio.run(comment_repository.get_by_id(UUID(parent_id)))
+    assert stored is not None
+    assert stored.status == "deleted"
+    assert stored.updated_at >= stored.created_at
+    response = client.get(url)
+    assert response.status_code == 200
+    parent, middle, reply = response.json()["items"]
+    for expected_id, item in [(parent_id, parent), (middle_id, middle)]:
+        assert item["id"] == expected_id
+        assert item["status"] == "deleted"
+        assert item["author"] is None
+        assert item["content"] is None
+    assert middle["parentId"] == parent_id
+    assert reply["id"] == reply_id
+    assert reply["parentId"] == middle_id
+    assert reply["status"] == "published"
+    assert reply["author"]["id"] == str(author_id)
+    assert reply["content"] == "Живой ответ"
+    assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 1
+
+    delete_comment(reply_id)
+    assert client.get(url).json()["items"] == []
+    assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 0
+
+
+def test_comment_deletion_requires_author_and_cannot_be_repeated(comment_api):
+    client, url, headers, other_headers, _ = comment_api
+    response = client.post(url, headers=headers, json={"content": "Комментарий"})
+    assert response.status_code == 201
+    comment_id = response.json()["id"]
+    delete_url = f"/api/v1/comments/{comment_id}"
+
+    assert client.delete(delete_url, headers=other_headers).status_code == 403
+    assert client.get(url).json()["items"][0]["status"] == "published"
+    assert client.delete(delete_url, headers=headers).status_code == 204
+    assert client.delete(delete_url, headers=headers).status_code == 404
+    response = client.post(url, headers=headers, json={"content": "Ответ", "parentId": comment_id})
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PARENT_COMMENT_NOT_FOUND"

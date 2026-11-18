@@ -1,58 +1,47 @@
-"""Временное in-memory хранилище комментариев. To be replaced with PostgreSQL."""
+"""PostgreSQL-репозиторий комментариев."""
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from uuid import UUID, uuid4
+from uuid import UUID
 
+from sqlalchemy import select, update
 
-@dataclass
-class CommentRecord:
-    id: UUID
-    post_id: UUID
-    author_id: UUID
-    parent_id: UUID | None
-    content: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
+from app.core.database import AsyncSessionLocal
+from app.models.comment import Comment
 
 
-# TODO(BACKEND-8): временное хранилище в памяти, как и остальные репозитории.
-# Заменить на PostgreSQL-репозиторий после появления модели Comment.
-class InMemoryCommentRepository:
-    def __init__(self) -> None:
-        self._comments: dict[UUID, CommentRecord] = {}
-
+class PostgresCommentRepository:
     async def create(
         self,
         post_id: UUID,
         author_id: UUID,
         parent_id: UUID | None,
         content: str,
-    ) -> CommentRecord:
-        now = datetime.now(timezone.utc)
-        record = CommentRecord(
-            id=uuid4(),
+    ) -> Comment:
+        comment = Comment(
             post_id=post_id,
             author_id=author_id,
             parent_id=parent_id,
             content=content,
-            status="published",
-            created_at=now,
-            updated_at=now,
         )
-        self._comments[record.id] = record
-        return record
+        async with AsyncSessionLocal() as session:
+            session.add(comment)
+            await session.commit()
+        return comment
 
-    async def get_by_id(self, comment_id: UUID) -> CommentRecord | None:
-        return self._comments.get(comment_id)
+    async def get_by_id(self, comment_id: UUID) -> Comment | None:
+        async with AsyncSessionLocal() as session:
+            return await session.get(Comment, comment_id)
 
-    async def list_by_post(self, post_id: UUID) -> list[CommentRecord]:
+    async def list_by_post(self, post_id: UUID) -> list[Comment]:
         """Живые комментарии и их удалённые предки в хронологическом порядке."""
-        by_id = {
-            comment.id: comment for comment in self._comments.values() if comment.post_id == post_id
-        }
-        published = [comment for comment in by_id.values() if comment.status == "published"]
+        query = (
+            select(Comment)
+            .where(Comment.post_id == post_id, Comment.status.in_(("published", "deleted")))
+            .order_by(Comment.created_at, Comment.id)
+        )
+        async with AsyncSessionLocal() as session:
+            comments = list(await session.scalars(query))
+        by_id = {comment.id: comment for comment in comments}
+        published = [comment for comment in comments if comment.status == "published"]
         visible = {comment.id for comment in published}
         for comment in published:
             parent_id = comment.parent_id
@@ -62,23 +51,23 @@ class InMemoryCommentRepository:
                     break
                 visible.add(parent.id)
                 parent_id = parent.parent_id
-        comments = [by_id[comment_id] for comment_id in visible]
-        comments.sort(key=lambda c: (c.created_at, str(c.id)))
-        return comments
+        return [comment for comment in comments if comment.id in visible]
 
-    async def count_by_post_ids(self, post_ids: set[UUID]) -> dict[UUID, int]:
-        counts: dict[UUID, int] = {}
-        if post_ids:
-            for comment in self._comments.values():
-                if comment.post_id in post_ids and comment.status == "published":
-                    counts[comment.post_id] = counts.get(comment.post_id, 0) + 1
-        return counts
+    async def mark_deleted(self, comment_id: UUID, author_id: UUID) -> bool:
+        query = (
+            update(Comment)
+            .where(
+                Comment.id == comment_id,
+                Comment.author_id == author_id,
+                Comment.status == "published",
+            )
+            .values(status="deleted")
+            .returning(Comment.id)
+        )
+        async with AsyncSessionLocal() as session:
+            deleted_id = await session.scalar(query)
+            await session.commit()
+        return deleted_id is not None
 
-    async def mark_deleted(self, comment_id: UUID) -> None:
-        comment = self._comments.get(comment_id)
-        if comment is not None:
-            comment.status = "deleted"
-            comment.updated_at = datetime.now(timezone.utc)
 
-
-comment_repository = InMemoryCommentRepository()
+comment_repository = PostgresCommentRepository()
