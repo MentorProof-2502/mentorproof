@@ -5,7 +5,13 @@ COMPOSE ?= docker compose
 COMPOSE_FILE ?= infra/docker-compose.dev.yml
 ENV_FILE ?= .env
 COMPOSE_CMD = $(COMPOSE)
-TEST_DATABASE_URL ?= postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test
+
+-include $(ENV_FILE)
+
+POSTGRES_USER ?= mentorproof
+POSTGRES_PASSWORD ?= mentorproof
+POSTGRES_DB ?= mentorproof
+TEST_DATABASE_URL ?= postgresql+asyncpg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db:5432/$(POSTGRES_DB)_test
 
 .DEFAULT_GOAL := help
 

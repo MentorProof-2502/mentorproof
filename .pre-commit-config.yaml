@@ -4,20 +4,20 @@ repos:
   - repo: local
     hooks:
       - id: ruff-check
-        name: Ruff lint fixes (Docker)
-        entry: docker compose exec -T backend ruff check --fix .
+        name: Ruff lint (Docker)
+        entry: docker compose exec -T backend ruff check .
         language: system
         pass_filenames: false
         files: ^backend/.*\.py$
       - id: ruff-format
-        name: Ruff format (Docker)
-        entry: docker compose exec -T backend ruff format .
+        name: Ruff format check (Docker)
+        entry: docker compose exec -T backend ruff format --check .
         language: system
         pass_filenames: false
         files: ^backend/.*\.py$
-      - id: eslint-fix
-        name: ESLint fixes (Docker)
-        entry: docker compose exec -T frontend npm run lint -- --fix
+      - id: eslint
+        name: ESLint (Docker)
+        entry: docker compose exec -T frontend npm run lint
         language: system
         pass_filenames: false
         files: ^frontend/.*\.(js|jsx)$

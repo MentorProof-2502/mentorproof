@@ -35,10 +35,11 @@ services:
       # Собираем URL из переменных окружения, чтобы не дублировать пароль.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mentorproof}:${POSTGRES_PASSWORD:-mentorproof}@db:5432/${POSTGRES_DB:-mentorproof}
     volumes:
-      - ../backend/app:/app/app:ro
-      - ../backend/alembic:/app/alembic:ro
-      - ../backend/scripts:/app/scripts:ro
-      - ../backend/tests:/app/tests:ro
+      - ../backend/app:/app/app
+      - ../backend/alembic:/app/alembic
+      - ../backend/scripts:/app/scripts
+      - ../backend/tests:/app/tests
+      - ../backend/pyproject.toml:/app/pyproject.toml:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

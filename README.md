@@ -66,17 +66,18 @@ make clean               # Linux / macOS
 | Автоисправление | `make fix` | `docker compose exec -T backend ruff check --fix .`<br>`docker compose exec -T backend ruff format .`<br>`docker compose exec -T frontend npm run lint -- --fix` |
 | Все тесты | `make test` | `docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend pytest -v`<br>`docker compose exec -T frontend npm test` |
 
-Для автоматического форматирования перед каждым коммитом установите `pre-commit`
-один раз на машине, где выполняете коммиты:
+Для проверок перед каждым коммитом установите `pre-commit` один раз на машине,
+где выполняете коммиты:
 
 ```bash
 pip install pre-commit
 pre-commit install
 ```
 
-Хуки используют уже запущенные Docker-контейнеры: Ruff исправляет Python-код, а
-ESLint — JavaScript/JSX. Для форматирования при сохранении добавлены рекомендуемые
-настройки и расширения VS Code в `.vscode/`.
+Хуки используют уже запущенные Docker-контейнеры и останавливают коммит при
+ошибках Ruff или ESLint. Для автоисправления перед повторным добавлением файлов
+в индекс используйте `make fix`. Для форматирования при сохранении добавлены
+рекомендуемые настройки и расширения VS Code в `.vscode/`.
 
 ## Структура проекта
 

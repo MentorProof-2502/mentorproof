@@ -12,7 +12,6 @@ COPY pyproject.toml alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
-COPY tests ./tests
 
 RUN if [ "$INSTALL_DEV" = "true" ]; then \
       pip install --no-cache-dir -e ".[dev]"; \
