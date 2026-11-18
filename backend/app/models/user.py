@@ -8,6 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.comment import Comment
+    from app.models.hub_post import HubPost
     from app.models.profile import Profile
 
 
@@ -52,6 +54,20 @@ class User(TimestampMixin, Base):
         "Profile",
         back_populates="user",
         uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    posts: Mapped[list["HubPost"]] = relationship(
+        "HubPost",
+        back_populates="author",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    comments: Mapped[list["Comment"]] = relationship(
+        "Comment",
+        back_populates="author",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
