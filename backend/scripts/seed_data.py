@@ -8,26 +8,22 @@
     python backend/scripts/seed_data.py
 """
 
+from __future__ import annotations
+
 import asyncio
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Добавляем корневую директорию backend в sys.path
-backend_dir = Path(__file__).resolve().parent.parent
-if str(backend_dir) not in sys.path:
-    sys.path.insert(0, str(backend_dir))
-
-from app.core.database import AsyncSessionLocal
-from app.core.security import hash_password
-from app.models.category import Category
-from app.models.comment import Comment
-from app.models.hub_post import HubPost
-from app.models.profile import Profile
-from app.models.skill_tag import SkillTag
-from app.models.user import User
+if TYPE_CHECKING:
+    from app.models.category import Category
+    from app.models.comment import Comment
+    from app.models.hub_post import HubPost
+    from app.models.skill_tag import SkillTag
+    from app.models.user import User
 
 SEED_DATA: dict[str, dict] = {
     "Программирование": {
@@ -378,6 +374,9 @@ async def seed_categories_and_skills(
     session: AsyncSession,
 ) -> tuple[dict[str, Category], dict[str, SkillTag]]:
     """Заполнить базу категорий и навыков, если они еще не созданы."""
+    from app.models.category import Category
+    from app.models.skill_tag import SkillTag
+
     created_categories_count = 0
     created_skills_count = 0
     categories_map: dict[str, Category] = {}
@@ -438,6 +437,10 @@ async def seed_categories_and_skills(
 
 async def seed_users(session: AsyncSession) -> dict[str, User]:
     """Заполнить базу тестовыми пользователями и их профилями."""
+    from app.core.security import hash_password
+    from app.models.profile import Profile
+    from app.models.user import User
+
     created_users_count = 0
     users_map: dict[str, User] = {}
 
@@ -495,6 +498,8 @@ async def seed_posts(
     skills_map: dict[str, SkillTag],
 ) -> dict[str, HubPost]:
     """Заполнить базу демонстрационными публикациями в хабах."""
+    from app.models.hub_post import HubPost
+
     created_posts_count = 0
     posts_map: dict[str, HubPost] = {}
 
@@ -539,6 +544,8 @@ async def seed_comments(
     users_map: dict[str, User],
 ) -> dict[str, Comment]:
     """Заполнить базу стартовыми комментариями и вложенными ответами."""
+    from app.models.comment import Comment
+
     created_comments_count = 0
     comments_by_key: dict[str, Comment] = {}
 
@@ -597,6 +604,12 @@ async def seed_all(session: AsyncSession) -> None:
 
 
 async def main() -> None:
+    backend_dir = Path(__file__).resolve().parent.parent
+    if str(backend_dir) not in sys.path:
+        sys.path.insert(0, str(backend_dir))
+
+    from app.core.database import AsyncSessionLocal
+
     print("Начало наполнения базы данных начальными данными (Seed Data)...")
     async with AsyncSessionLocal() as session:
         await seed_all(session)
