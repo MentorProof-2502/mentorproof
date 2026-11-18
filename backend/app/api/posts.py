@@ -1,0 +1,52 @@
+"""Эндпоинты ленты публикаций."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import get_current_user
+from app.repositories.user_repository import UserRecord
+from app.schemas.post import (
+    PostCreateRequest,
+    PostDetailResponse,
+    PostListResponse,
+    PostResponse,
+)
+from app.services import post_service
+
+router = APIRouter(prefix="/api/v1/posts", tags=["posts"])
+
+
+@router.get("", response_model=PostListResponse)
+async def read_posts(
+    categoryId: UUID | None = Query(default=None),
+    skillId: UUID | None = Query(default=None),
+    authorId: UUID | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: UUID | None = Query(default=None),
+):
+    """Общая лента публикаций с фильтрами, поиском и пагинацией."""
+    return await post_service.list_posts(
+        category_id=categoryId,
+        skill_id=skillId,
+        author_id=authorId,
+        search=search,
+        limit=limit,
+        cursor=cursor,
+    )
+
+
+@router.post("", response_model=PostResponse, status_code=201)
+async def create_post(
+    data: PostCreateRequest,
+    current_user: UserRecord = Depends(get_current_user),
+):
+    """Создать публикацию (автор берётся из токена)."""
+    return await post_service.create_post(data, current_user)
+
+
+@router.get("/{postId}", response_model=PostDetailResponse)
+async def read_post(postId: UUID):
+    """Получить публикацию с тегами и данными автора."""
+    return await post_service.get_post(postId)
