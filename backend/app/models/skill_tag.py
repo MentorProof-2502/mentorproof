@@ -9,6 +9,7 @@ from app.core.database import Base, TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.category import Category
+    from app.models.hub_post import HubPost
 
 
 class SkillTag(TimestampMixin, Base):
@@ -51,4 +52,9 @@ class SkillTag(TimestampMixin, Base):
     category: Mapped["Category"] = relationship(
         "Category",
         back_populates="skills",
+    )
+
+    posts: Mapped[list["HubPost"]] = relationship(
+        "HubPost",
+        back_populates="skill",
     )

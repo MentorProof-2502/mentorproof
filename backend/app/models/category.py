@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.hub_post import HubPost
     from app.models.skill_tag import SkillTag
 
 
@@ -52,6 +53,13 @@ class Category(TimestampMixin, Base):
 
     skills: Mapped[list["SkillTag"]] = relationship(
         "SkillTag",
+        back_populates="category",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    posts: Mapped[list["HubPost"]] = relationship(
+        "HubPost",
         back_populates="category",
         cascade="all, delete-orphan",
         passive_deletes=True,
