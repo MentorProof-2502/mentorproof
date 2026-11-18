@@ -1,38 +1,29 @@
-from datetime import UTC, datetime
-from unittest.mock import AsyncMock
-from uuid import uuid4
+import asyncio
+from uuid import UUID, uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 
+from app.core.database import AsyncSessionLocal
 from app.core.security import create_access_token
-from app.main import app
-from app.repositories.catalog_repository import CategoryRecord, SkillRecord, catalog_repository
-from app.repositories.post_repository import InMemoryPostRepository
-from app.repositories.user_repository import UserRecord, user_repository
-from app.services import post_service
+from app.models.category import Category
+from app.models.comment import Comment
+from app.models.skill_tag import SkillTag
+from app.repositories.user_repository import user_repository
 
 
 @pytest.fixture
-def post_api(monkeypatch):
-    author = UserRecord(
-        uuid4(), "member@example.com", "", "Участник", "user", "active", datetime.now(UTC)
-    )
-    category = CategoryRecord(uuid4(), "Программирование")
-    other_category = CategoryRecord(uuid4(), "Математика")
-    skill = SkillRecord(uuid4(), category.id, "Python")
-    categories = {item.id: item for item in (category, other_category)}
-    monkeypatch.setattr(post_service, "post_repository", InMemoryPostRepository())
-    monkeypatch.setattr(
-        catalog_repository, "get_category_by_id", AsyncMock(side_effect=categories.get)
-    )
-    monkeypatch.setattr(
-        catalog_repository, "get_skill_by_id", AsyncMock(side_effect={skill.id: skill}.get)
-    )
-    monkeypatch.setattr(
-        user_repository, "get_by_id", AsyncMock(side_effect={author.id: author}.get)
-    )
-    monkeypatch.setattr(user_repository, "get_by_ids", AsyncMock(return_value={author.id: author}))
+def post_api(client):
+    async def seed():
+        author = await user_repository.create("member@example.com", "unused", "Участник")
+        category = Category(id=uuid4(), name="Программирование")
+        other_category = Category(id=uuid4(), name="Математика")
+        skill = SkillTag(id=uuid4(), category=category, name="Python")
+        async with AsyncSessionLocal() as session:
+            session.add_all([category, other_category, skill])
+            await session.commit()
+        return author, category, other_category, skill
+
+    author, category, other_category, skill = asyncio.run(seed())
     headers = {"Authorization": f"Bearer {create_access_token(author.id)}"}
     payload = {
         "categoryId": str(category.id),
@@ -40,8 +31,7 @@ def post_api(monkeypatch):
         "title": "Python",
         "content": "Вопрос о проектах",
     }
-    with TestClient(app) as client:
-        yield client, headers, payload, author, other_category
+    return client, headers, payload, author, other_category
 
 
 def test_create_and_read_post(post_api):
@@ -105,13 +95,7 @@ def test_list_filters_and_pagination(post_api):
         assert response.status_code == 200
         assert response.json()["items"] == expected
 
-    user_repository.get_by_ids.reset_mock()
-    counts = AsyncMock(return_value={})
-    post_service.post_repository.count_comments_by_post_ids = counts
-    response = client.get("/api/v1/posts")
-    assert response.json()["items"] == [second, first]
-    user_repository.get_by_ids.assert_awaited_once_with({author.id})
-    assert counts.await_count == 1
+    assert client.get("/api/v1/posts", params={"search": "%"}).json()["items"] == []
 
     page = client.get("/api/v1/posts", params={"limit": 1}).json()
     assert page["items"] == [second]
@@ -121,3 +105,29 @@ def test_list_filters_and_pagination(post_api):
     assert rest["page"]["nextCursor"] is None
     for cursor in (str(uuid4()), "invalid"):
         assert client.get("/api/v1/posts", params={"cursor": cursor}).status_code == 400
+
+
+def test_feed_counts_only_published_comments_from_database(post_api):
+    client, headers, payload, author, _ = post_api
+    created = client.post("/api/v1/posts", json=payload, headers=headers)
+    assert created.status_code == 201
+    post_id = created.json()["id"]
+
+    async def seed_comments():
+        async with AsyncSessionLocal() as session:
+            session.add_all(
+                [
+                    Comment(post_id=UUID(post_id), author_id=author.id, content="Виден"),
+                    Comment(
+                        post_id=UUID(post_id),
+                        author_id=author.id,
+                        content="Скрыт",
+                        status="deleted",
+                    ),
+                ]
+            )
+            await session.commit()
+
+    asyncio.run(seed_comments())
+    assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 1
+    assert client.get(f"/api/v1/posts/{post_id}").json()["commentsCount"] == 1

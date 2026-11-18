@@ -3,13 +3,14 @@
 from uuid import UUID
 
 from app.core.errors import AppError
+from app.models.hub_post import HubPost
 from app.repositories.catalog_repository import catalog_repository
-from app.repositories.post_repository import PostRecord, post_repository
+from app.repositories.post_repository import post_repository
 from app.repositories.user_repository import UserRecord, user_repository
 from app.schemas.post import PostCreateRequest
 
 
-def _post_item(post: PostRecord, user: UserRecord | None, comments_count: int) -> dict:
+def _post_item(post: HubPost, user: UserRecord | None, comments_count: int) -> dict:
     return {
         "id": post.id,
         "author": {
