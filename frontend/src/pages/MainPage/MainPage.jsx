@@ -1,10 +1,12 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import CategoryTabs from "../../components/CategoryTabs/CategoryTabs.jsx";
 import CreatePostModal from "../../components/CreatePostModal.jsx";
-import HeroSearch from "../../components/HeroSearch/HeroSearch.jsx";
+import FeedSidebar from "../../components/FeedSidebar/FeedSidebar.jsx";
+import Header from "../../components/layout/Header.jsx";
 import PostCard from "../../components/PostCard/PostCard.jsx";
-import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import Icon from "../../components/ui/Icon.jsx";
+import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
 import { categories, posts, skills } from "../../mocks/posts.js";
@@ -13,6 +15,7 @@ import "./MainPage.css";
 const PAGE_SIZE = 3;
 
 function MainPage() {
+  const navigate = useNavigate();
   const auth = useAuth();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -39,7 +42,7 @@ function MainPage() {
     function focusSearch(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        document.querySelector(".hero-search input")?.focus();
+        document.querySelector(".dashboard-search input")?.focus();
       }
     }
 
@@ -52,6 +55,15 @@ function MainPage() {
     const timer = window.setTimeout(() => setNotice(""), 3200);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useEffect(
+    () => () => {
+      if (filterLoadingTimer.current) {
+        window.clearTimeout(filterLoadingTimer.current);
+      }
+    },
+    [],
+  );
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = debouncedQuery.trim().toLowerCase();
@@ -67,14 +79,6 @@ function MainPage() {
   }, [activeCategory, activeSkill, debouncedQuery]);
 
   const visiblePosts = filteredPosts.slice(0, visibleCount);
-
-  useEffect(() => {
-    return () => {
-      if (filterLoadingTimer.current) {
-        window.clearTimeout(filterLoadingTimer.current);
-      }
-    };
-  }, []);
 
   function simulateFilterLoading(nextAction) {
     if (filterLoadingTimer.current) {
@@ -105,127 +109,120 @@ function MainPage() {
     setNotice(message);
   }
 
+  async function handleLogout() {
+    await auth?.logout?.();
+    showIntegrationNotice("Вы вышли из аккаунта.");
+  }
+
   return (
     <div className="main-page">
-      <SiteHeader user={currentUser} />
+      <Header user={currentUser} onLogout={handleLogout} />
 
-      <main>
-        <div className="page-container">
-          <HeroSearch query={query} onQueryChange={setQuery} />
+      <div className={currentUser ? "main-workspace" : "main-workspace main-workspace--guest"}>
+        {currentUser && <WorkspaceSidebar activeItem="Хабы" />}
 
-          <section className="feed-section" id="feed" aria-labelledby="feed-title">
-            <div className="feed-heading-row">
+        <main className={`main-content${currentUser ? " main-content--authenticated" : " main-content--guest"}`}>
+          <div className="dashboard-container">
+            <section className="dashboard-intro" aria-labelledby="feed-title">
               <div>
-                <p className="section-kicker">ЖИВЫЕ ОБСУЖДЕНИЯ</p>
-                <h2 id="feed-title">Учимся вместе прямо сейчас</h2>
+                <p className="section-kicker">ОБЩАЯ ЛЕНТА</p>
+                <h1 id="feed-title">Здесь знания становятся практикой</h1>
+                <p>
+                  Задавайте вопросы, находите единомышленников и превращайте опыт в
+                  подтверждённые навыки.
+                </p>
               </div>
               <button
                 className="create-post-button"
                 type="button"
-                onClick={() =>
-                  currentUser
-                    ? setIsCreateOpen(true)
-                    : showIntegrationNotice("Войдите, чтобы создать публикацию.")
-                }
+                onClick={() => (currentUser ? setIsCreateOpen(true) : navigate("/login"))}
               >
-                <span>+</span> Задать вопрос
+                <span aria-hidden="true">+</span>{" "}
+                {currentUser ? "Задать вопрос" : "Войти, чтобы задать вопрос"}
               </button>
-            </div>
+            </section>
 
-            <div id="hubs">
+            <section className="feed-controls" aria-label="Поиск и фильтры ленты">
+              <label className="dashboard-search">
+                <Icon name="search" size={18} />
+                <span className="sr-only">Поиск по темам и навыкам</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Поиск по вопросам, навыкам и авторам"
+                />
+                <kbd>⌘ K</kbd>
+              </label>
               <CategoryTabs
                 categories={categories}
                 activeId={activeCategory}
                 onChange={selectCategory}
               />
-            </div>
+            </section>
 
-            <div className="content-grid">
-              <div className="feed-list" aria-live="polite" aria-busy={isLoading}>
-                {isLoading ? (
-                  Array.from({ length: 3 }, (_, index) => (
-                    <div className="post-skeleton" key={index} aria-hidden="true">
-                      <span className="skeleton-avatar" />
-                      <div><span /><span /><span /></div>
+            <div className="dashboard-grid" id="hubs">
+              <section className="feed-section" aria-labelledby="feed-list-title">
+                <div className="feed-section__heading">
+                  <div>
+                    <p className="section-kicker">СВЕЖИЕ ВОПРОСЫ</p>
+                    <h2 id="feed-list-title">Обсуждения в хабах</h2>
+                  </div>
+                  <span>{filteredPosts.length} тем</span>
+                </div>
+
+                <div className="feed-list" aria-live="polite" aria-busy={isLoading}>
+                  {isLoading ? (
+                    Array.from({ length: 3 }, (_, index) => (
+                      <div className="post-skeleton" key={index} aria-hidden="true">
+                        <span className="skeleton-avatar" />
+                        <div><span /><span /><span /></div>
+                      </div>
+                    ))
+                  ) : filteredPosts.length > 0 ? (
+                    visiblePosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        onContact={(selectedPost) =>
+                          showIntegrationNotice(
+                            `Сообщение для ${selectedPost.author} будет доступно после подключения личных сообщений.`,
+                          )
+                        }
+                      />
+                    ))
+                  ) : (
+                    <div className="empty-feed">
+                      <span><Icon name="search" size={28} /></span>
+                      <h3>Публикаций по выбранным фильтрам пока нет</h3>
+                      <p>Попробуйте изменить формулировку или посмотреть публикации во всех хабах.</p>
+                      <button type="button" onClick={resetFilters}>Сбросить фильтры</button>
                     </div>
-                  ))
-                ) : filteredPosts.length > 0 ? (
-                  visiblePosts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onContact={(selectedPost) => showIntegrationNotice(`Сообщение для ${selectedPost.author} будет доступно после подключения личных сообщений.`)}
-                    />
-                  ))
-                ) : (
-                  <div className="empty-feed">
-                    <span><Icon name="search" size={28} /></span>
-                    <h3>Публикаций по выбранным фильтрам пока нет</h3>
-                    <p>Попробуйте изменить формулировку или посмотреть публикации во всех хабах.</p>
+                  )}
+                  {!isLoading && visibleCount < filteredPosts.length && (
                     <button
+                      className="load-more-button"
                       type="button"
-                      onClick={resetFilters}
+                      onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                     >
-                      Сбросить фильтры
+                      Показать ещё
                     </button>
-                  </div>
-                )}
-                {!isLoading && visibleCount < filteredPosts.length && (
-                  <button className="load-more-button" type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
-                    Показать ещё
-                  </button>
-                )}
-              </div>
+                  )}
+                </div>
+              </section>
 
-              <aside className="feed-sidebar" aria-label="Дополнительная информация">
-                <section className="side-card skills-card">
-                  <div className="side-card-title">
-                    <div><span className="side-icon mint"><Icon name="compass" size={18} /></span><h3>Фильтр по навыкам</h3></div>
-                  </div>
-                  <div className="skill-cloud">
-                    {skills.map((skill) => (
-                      <button
-                        key={skill.id}
-                        className={activeSkill === skill.id ? "active" : undefined}
-                        type="button"
-                        onClick={() => selectSkill(skill.id)}
-                      >
-                        {skill.name}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="feed-info-card">
-                  <span><Icon name="spark" size={21} /></span>
-                  <p className="section-kicker">ФИЛЬТРЫ ЛЕНТЫ</p>
-                  <h3>Уточните выдачу</h3>
-                  <p>Сочетайте хаб, навык и поисковый запрос. Все фильтры работают вместе.</p>
-                </section>
-              </aside>
+              <FeedSidebar
+                user={currentUser}
+                skills={skills}
+                activeSkill={activeSkill}
+                onSkillChange={selectSkill}
+                onReset={resetFilters}
+                onShowNotice={showIntegrationNotice}
+              />
             </div>
-          </section>
-
-          <section className="about-strip" id="about">
-            <div>
-              <p className="section-kicker">КАК ЭТО РАБОТАЕТ</p>
-              <h2>Знания становятся ценнее, когда ими делятся</h2>
-            </div>
-            <ol>
-              <li><span>01</span><b>Задайте вопрос</b><small>Опишите задачу и выберите нужный навык.</small></li>
-              <li><span>02</span><b>Найдите человека</b><small>Получите ответ или договоритесь о практике.</small></li>
-              <li><span>03</span><b>Подтвердите опыт</b><small>Завершённые занятия формируют репутацию.</small></li>
-            </ol>
-          </section>
-        </div>
-      </main>
-
-      <footer className="site-footer">
-        <div className="page-container">
-          <span>© 2026 Репка</span>
-          <span>Учиться вместе. Расти на практике.</span>
-        </div>
-      </footer>
+          </div>
+        </main>
+      </div>
 
       <div className={notice ? "page-toast visible" : "page-toast"} role="status">
         {notice}

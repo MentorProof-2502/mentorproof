@@ -52,6 +52,7 @@ describe("ProfilePage", () => {
     expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
     expect(screen.getByText("Общая статистика")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Рабочее пространство" })).toBeInTheDocument();
     expect(screen.getByText(/завершённых занятий/)).toBeInTheDocument();
   });
 
@@ -123,6 +124,7 @@ describe("ProfilePage", () => {
     expect(screen.getByRole("button", { name: "Предложить занятие" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Написать" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Войти" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Рабочее пространство" })).not.toBeInTheDocument();
   });
 
   it("показывает экран 404, если публичный профиль не найден", async () => {

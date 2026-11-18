@@ -39,14 +39,24 @@ describe("MainPage", () => {
     expect(await screen.findByText("Как вы проводите первые 15 минут UX-интервью?")).toBeInTheDocument();
   });
 
-  it("фильтрует публикации по навыку", async () => {
+  it("не показывает левое рабочее меню гостю", async () => {
     renderMainPage();
 
-    expect(await screen.findByText("Как вы проводите первые 15 минут UX-интервью?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "JavaScript" }));
+    await screen.findByText("Как вы проводите первые 15 минут UX-интервью?");
+    expect(
+      screen.queryByRole("complementary", { name: "Рабочее пространство" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("complementary", { name: "Дополнительная информация" }),
+    ).toBeInTheDocument();
+  });
 
-    expect(await screen.findByText("Разобрался с замыканиями в JavaScript — делюсь")).toBeInTheDocument();
-    expect(screen.queryByText("Как вы проводите первые 15 минут UX-интервью?")).not.toBeInTheDocument();
+  it("предлагает гостю войти перед созданием вопроса", async () => {
+    renderMainPage();
+
+    expect(
+      await screen.findByRole("button", { name: "Войти, чтобы задать вопрос" }),
+    ).toBeInTheDocument();
   });
 
   it("показывает гостю вход и регистрацию", async () => {

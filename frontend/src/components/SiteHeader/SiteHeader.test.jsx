@@ -11,6 +11,19 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Войти" })).toBeInTheDocument();
   });
 
+  it("ведёт гостя на страницу о проекте и показывает метку бета", () => {
+    render(<SiteHeader />);
+
+    expect(screen.getByRole("link", { name: "Репка — на главную" })).toHaveAttribute("href", "/about");
+    expect(screen.getByText("бета")).toBeInTheDocument();
+  });
+
+  it("ведёт авторизованного пользователя в хабы", () => {
+    render(<SiteHeader user={{ displayName: "Иван Петров" }} />);
+
+    expect(screen.getByRole("link", { name: "Репка — на главную" })).toHaveAttribute("href", "/hubs");
+  });
+
   it("показывает имя пользователя, инициалы и счётчик уведомлений", () => {
     render(
       <SiteHeader

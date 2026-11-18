@@ -236,6 +236,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }
 
   const headerUser = isOwnProfile && profile ? profile : viewer;
+  const hasAuthenticatedViewer = Boolean(getAccessToken());
 
   return (
     <div className="profile-page">
@@ -248,12 +249,18 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           }
         />
 
-        <div className="profile-app-body">
-          <WorkspaceSidebar activeItem="" />
+        <div
+          className={
+            hasAuthenticatedViewer
+              ? "profile-app-body"
+              : "profile-app-body profile-app-body--guest"
+          }
+        >
+          {hasAuthenticatedViewer && <WorkspaceSidebar activeItem="" />}
           <div className="profile-app-content">
             <main className="profile-main">
         <div className="profile-breadcrumbs" aria-label="Хлебные крошки">
-          <a href="/">Главная</a>
+          <a href="/hubs">Главная</a>
           <span aria-hidden="true">/</span>
           <span>{isOwnProfile ? "Мой профиль" : "Профиль участника"}</span>
         </div>

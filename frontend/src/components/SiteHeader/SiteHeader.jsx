@@ -56,9 +56,11 @@ function UserActions({ user }) {
 }
 
 export default function SiteHeader({ user = null, beta = true, children }) {
+  const brandHref = user ? "/hubs" : "/about";
+
   return (
     <header className="site-header">
-      <a className="site-header__brand" href="/" aria-label="Репка — на главную">
+      <a className="site-header__brand" href={brandHref} aria-label="Репка — на главную">
         <Logo size={32} />
         <span className="site-header__name">Репка</span>
         {beta && <span className="site-header__beta">бета</span>}

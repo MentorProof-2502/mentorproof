@@ -4,8 +4,8 @@ import { BrowserRouter } from "react-router-dom";
 import "@fontsource-variable/unbounded";
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
-import "./styles/global.css";
 import "./styles/reset.css";
+import "./styles/global.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

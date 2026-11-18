@@ -1,7 +1,7 @@
 import "./workspace-sidebar.css";
 
 const workspaceItems = [
-  { label: "Хабы", href: "/#hubs", icon: "layers" },
+  { label: "Хабы", href: "/hubs#hubs", icon: "layers" },
   { label: "Сообщения", href: "/messages", icon: "message", badge: "2" },
   { label: "Мои занятия", href: "/sessions", icon: "book" },
   { label: "Каталог навыков", href: "/skills", icon: "nodes" },
@@ -54,7 +54,7 @@ export default function WorkspaceSidebar({ activeItem = "Хабы" }) {
         <p className="workspace-sidebar__label workspace-sidebar__hubs-label">Мои хабы</p>
         <nav className="workspace-sidebar__nav" aria-label="Мои хабы">
           {hubItems.map((hub) => (
-            <a className="workspace-sidebar__link" href="/#hubs" key={hub}>
+            <a className="workspace-sidebar__link" href="/hubs#hubs" key={hub}>
               <span className="workspace-sidebar__hash" aria-hidden="true">#</span>
               <span>{hub}</span>
             </a>
