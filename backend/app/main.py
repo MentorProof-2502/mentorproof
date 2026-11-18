@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.auth import router as auth_router
 from app.api.categories import router as categories_router
+from app.api.comments import router as comments_router
 from app.api.health import router as health_router
 from app.api.posts import router as posts_router
 from app.api.profile import router as profile_router
@@ -93,3 +94,4 @@ app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(categories_router)
 app.include_router(posts_router)
+app.include_router(comments_router)
