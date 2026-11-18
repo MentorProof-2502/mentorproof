@@ -1,30 +1,15 @@
-"""Временное in-memory хранилище публикаций. To be replaced with PostgreSQL."""
+"""PostgreSQL-репозиторий публикаций."""
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from uuid import UUID, uuid4
+from uuid import UUID
 
+from sqlalchemy import func, or_, select, tuple_
 
-@dataclass
-class PostRecord:
-    id: UUID
-    author_id: UUID
-    category_id: UUID
-    skill_id: UUID | None
-    title: str
-    content: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
+from app.core.database import AsyncSessionLocal
+from app.models.comment import Comment
+from app.models.hub_post import HubPost
 
 
-# TODO(BACKEND-7): временное хранилище в памяти, как и user/catalog репозитории.
-# Заменить на PostgreSQL-репозиторий (HubPost + skill_id) после появления
-# моделей User, Category, SkillTag и Comment.
-class InMemoryPostRepository:
-    def __init__(self) -> None:
-        self._posts: dict[UUID, PostRecord] = {}
-
+class PostgresPostRepository:
     async def create(
         self,
         author_id: UUID,
@@ -32,27 +17,34 @@ class InMemoryPostRepository:
         skill_id: UUID | None,
         title: str,
         content: str,
-    ) -> PostRecord:
-        now = datetime.now(timezone.utc)
-        record = PostRecord(
-            id=uuid4(),
+    ) -> HubPost:
+        post = HubPost(
             author_id=author_id,
             category_id=category_id,
             skill_id=skill_id,
             title=title,
             content=content,
-            status="published",
-            created_at=now,
-            updated_at=now,
         )
-        self._posts[record.id] = record
-        return record
+        async with AsyncSessionLocal() as session:
+            session.add(post)
+            await session.commit()
+        return post
 
-    async def get_by_id(self, post_id: UUID) -> PostRecord | None:
-        return self._posts.get(post_id)
+    async def get_by_id(self, post_id: UUID) -> HubPost | None:
+        async with AsyncSessionLocal() as session:
+            return await session.get(HubPost, post_id)
 
     async def count_comments_by_post_ids(self, post_ids: set[UUID]) -> dict[UUID, int]:
-        return {}
+        if not post_ids:
+            return {}
+        query = (
+            select(Comment.post_id, func.count())
+            .where(Comment.post_id.in_(post_ids), Comment.status == "published")
+            .group_by(Comment.post_id)
+        )
+        async with AsyncSessionLocal() as session:
+            rows = await session.execute(query)
+            return {post_id: count for post_id, count in rows}
 
     async def list_posts(
         self,
@@ -62,34 +54,35 @@ class InMemoryPostRepository:
         search: str | None = None,
         limit: int = 20,
         cursor: UUID | None = None,
-    ) -> tuple[list[PostRecord], str | None]:
-        """Опубликованные посты: новые первыми, курсор — id последнего поста."""
-        posts = [p for p in self._posts.values() if p.status == "published"]
-
+    ) -> tuple[list[HubPost], str | None]:
+        query = select(HubPost).where(HubPost.status == "published")
         if category_id is not None:
-            posts = [p for p in posts if p.category_id == category_id]
+            query = query.where(HubPost.category_id == category_id)
         if skill_id is not None:
-            posts = [p for p in posts if p.skill_id == skill_id]
+            query = query.where(HubPost.skill_id == skill_id)
         if author_id is not None:
-            posts = [p for p in posts if p.author_id == author_id]
+            query = query.where(HubPost.author_id == author_id)
         if search:
-            needle = search.casefold()
-            posts = [
-                p for p in posts if needle in p.title.casefold() or needle in p.content.casefold()
-            ]
+            query = query.where(
+                or_(
+                    HubPost.title.icontains(search, autoescape=True),
+                    HubPost.content.icontains(search, autoescape=True),
+                )
+            )
 
-        posts.sort(key=lambda p: (p.created_at, str(p.id)), reverse=True)
+        async with AsyncSessionLocal() as session:
+            if cursor is not None:
+                anchor = await session.scalar(query.where(HubPost.id == cursor))
+                if anchor is None:
+                    raise ValueError("Некорректный cursor")
+                query = query.where(
+                    tuple_(HubPost.created_at, HubPost.id) < (anchor.created_at, anchor.id)
+                )
+            query = query.order_by(HubPost.created_at.desc(), HubPost.id.desc()).limit(limit + 1)
+            posts = list(await session.scalars(query))
 
-        if cursor is not None:
-            index = next((i for i, p in enumerate(posts) if p.id == cursor), None)
-            if index is None:
-                raise ValueError("Некорректный cursor")
-            posts = posts[index + 1 :]
-
-        has_more = len(posts) > limit
-        result = posts[:limit]
-        next_cursor = str(result[-1].id) if has_more and result else None
-        return result, next_cursor
+        page = posts[:limit]
+        return page, str(page[-1].id) if page and len(posts) > limit else None
 
 
-post_repository = InMemoryPostRepository()
+post_repository = PostgresPostRepository()
