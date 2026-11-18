@@ -1,6 +1,7 @@
 """Схемы комментариев."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,8 +30,9 @@ class CommentListItemResponse(BaseModel):
     id: UUID
     postId: UUID
     parentId: UUID | None
-    author: PostAuthorResponse
-    content: str
+    author: PostAuthorResponse | None = None
+    content: str | None = None
+    status: Literal["published", "deleted"]
     reactionsCount: int
     createdAt: datetime
 

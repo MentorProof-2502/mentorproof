@@ -19,18 +19,22 @@ async def list_comments(post_id: UUID) -> dict:
     await _ensure_post(post_id)
     items = []
     for comment in await comment_repository.list_by_post(post_id):
-        user = await user_repository.get_by_id(comment.author_id)
+        author = None
+        if comment.status == "published":
+            user = await user_repository.get_by_id(comment.author_id)
+            author = {
+                "id": comment.author_id,
+                "displayName": user.display_name if user else "Неизвестный пользователь",
+                "avatarUrl": user.avatar_url if user else None,
+            }
         items.append(
             {
                 "id": comment.id,
                 "postId": comment.post_id,
                 "parentId": comment.parent_id,
-                "author": {
-                    "id": comment.author_id,
-                    "displayName": user.display_name if user else "Неизвестный пользователь",
-                    "avatarUrl": user.avatar_url if user else None,
-                },
-                "content": comment.content,
+                "author": author,
+                "content": comment.content if comment.status == "published" else None,
+                "status": comment.status,
                 "reactionsCount": 0,  # TODO: реакции на комментарии вне задачи BACKEND-8
                 "createdAt": comment.created_at,
             }
@@ -48,9 +52,7 @@ async def create_comment(
     if data.parentId is not None:
         parent = await comment_repository.get_by_id(data.parentId)
         if parent is None or parent.post_id != post_id or parent.status != "published":
-            raise AppError(
-                404, "PARENT_COMMENT_NOT_FOUND", "Родительский комментарий не найден"
-            )
+            raise AppError(404, "PARENT_COMMENT_NOT_FOUND", "Родительский комментарий не найден")
 
     comment = await comment_repository.create(
         post_id=post_id,
