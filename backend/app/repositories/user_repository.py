@@ -1,5 +1,6 @@
 """PostgreSQL user repository implementation."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -84,6 +85,14 @@ class PostgresUserRepository:
         if user is None:
             return None
         return self._to_record(user)
+
+    async def get_by_ids(self, user_ids: Collection[UUID]) -> dict[UUID, UserRecord]:
+        if not user_ids:
+            return {}
+        async with AsyncSessionLocal() as session:
+            stmt = select(User).options(selectinload(User.profile)).where(User.id.in_(user_ids))
+            users = await session.scalars(stmt)
+            return {user.id: self._to_record(user) for user in users}
 
     async def create(
         self,

@@ -51,9 +51,8 @@ class InMemoryPostRepository:
     async def get_by_id(self, post_id: UUID) -> PostRecord | None:
         return self._posts.get(post_id)
 
-    async def count_comments(self, post_id: UUID) -> int:
-        # TODO: считать комментарии из хранилища Comment, когда оно появится.
-        return 0
+    async def count_comments_by_post_ids(self, post_ids: set[UUID]) -> dict[UUID, int]:
+        return {}
 
     async def list_posts(
         self,
@@ -76,8 +75,7 @@ class InMemoryPostRepository:
         if search:
             needle = search.casefold()
             posts = [
-                p for p in posts
-                if needle in p.title.casefold() or needle in p.content.casefold()
+                p for p in posts if needle in p.title.casefold() or needle in p.content.casefold()
             ]
 
         posts.sort(key=lambda p: (p.created_at, str(p.id)), reverse=True)
@@ -86,7 +84,7 @@ class InMemoryPostRepository:
             index = next((i for i, p in enumerate(posts) if p.id == cursor), None)
             if index is None:
                 raise ValueError("Некорректный cursor")
-            posts = posts[index + 1:]
+            posts = posts[index + 1 :]
 
         has_more = len(posts) > limit
         result = posts[:limit]

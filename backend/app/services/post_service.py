@@ -9,25 +9,20 @@ from app.repositories.user_repository import UserRecord, user_repository
 from app.schemas.post import PostCreateRequest
 
 
-async def _author(author_id: UUID) -> dict:
-    user = await user_repository.get_by_id(author_id)
-    return {
-        "id": author_id,
-        "displayName": user.display_name if user else "Неизвестный пользователь",
-        "avatarUrl": user.avatar_url if user else None,
-    }
-
-
-async def _list_item(post: PostRecord) -> dict:
+def _post_item(post: PostRecord, user: UserRecord | None, comments_count: int) -> dict:
     return {
         "id": post.id,
-        "author": await _author(post.author_id),
+        "author": {
+            "id": post.author_id,
+            "displayName": user.display_name if user else "Неизвестный пользователь",
+            "avatarUrl": user.avatar_url if user else None,
+        },
         "categoryId": post.category_id,
         "skillId": post.skill_id,
         "title": post.title,
         "content": post.content,
         "status": post.status,
-        "commentsCount": await post_repository.count_comments(post.id),
+        "commentsCount": comments_count,
         "createdAt": post.created_at,
     }
 
@@ -40,6 +35,8 @@ async def create_post(data: PostCreateRequest, current_user: UserRecord) -> dict
         skill = await catalog_repository.get_skill_by_id(data.skillId)
         if skill is None or skill.status != "active":
             raise AppError(404, "SKILL_NOT_FOUND", "Навык не найден")
+        if skill.category_id != data.categoryId:
+            raise AppError(400, "SKILL_CATEGORY_MISMATCH", "Навык не относится к категории")
 
     post = await post_repository.create(
         author_id=current_user.id,  # всегда из токена, не из тела запроса
@@ -48,16 +45,7 @@ async def create_post(data: PostCreateRequest, current_user: UserRecord) -> dict
         title=data.title,
         content=data.content,
     )
-    return {
-        "id": post.id,
-        "authorId": post.author_id,
-        "categoryId": post.category_id,
-        "skillId": post.skill_id,
-        "title": post.title,
-        "content": post.content,
-        "status": post.status,
-        "createdAt": post.created_at,
-    }
+    return _post_item(post, current_user, 0)
 
 
 async def list_posts(
@@ -81,8 +69,12 @@ async def list_posts(
     except ValueError as exc:
         raise AppError(400, "INVALID_CURSOR", "Передан некорректный курсор") from exc
 
+    authors = await user_repository.get_by_ids({post.author_id for post in posts})
+    counts = await post_repository.count_comments_by_post_ids({post.id for post in posts})
     return {
-        "items": [await _list_item(p) for p in posts],
+        "items": [
+            _post_item(post, authors.get(post.author_id), counts.get(post.id, 0)) for post in posts
+        ],
         "page": {"limit": limit, "nextCursor": next_cursor},
     }
 
@@ -93,13 +85,11 @@ async def get_post(post_id: UUID) -> dict:
         raise AppError(404, "POST_NOT_FOUND", "Публикация не найдена")
 
     category = await catalog_repository.get_category_by_id(post.category_id)
-    skill = (
-        await catalog_repository.get_skill_by_id(post.skill_id)
-        if post.skill_id
-        else None
-    )
+    skill = await catalog_repository.get_skill_by_id(post.skill_id) if post.skill_id else None
+    author = await user_repository.get_by_id(post.author_id)
+    counts = await post_repository.count_comments_by_post_ids({post.id})
     return {
-        **await _list_item(post),
+        **_post_item(post, author, counts.get(post.id, 0)),
         "category": {"id": category.id, "name": category.name} if category else None,
         "tags": [{"id": skill.id, "name": skill.name}] if skill else [],
         "updatedAt": post.updated_at,

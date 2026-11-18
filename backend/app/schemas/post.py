@@ -15,24 +15,13 @@ class PostCreateRequest(BaseModel):
     content: str = Field(min_length=1)
 
 
-class PostResponse(BaseModel):
-    id: UUID
-    authorId: UUID
-    categoryId: UUID
-    skillId: UUID | None
-    title: str
-    content: str
-    status: str
-    createdAt: datetime
-
-
 class PostAuthorResponse(BaseModel):
     id: UUID
     displayName: str
     avatarUrl: str | None
 
 
-class PostListItemResponse(BaseModel):
+class PostResponse(BaseModel):
     id: UUID
     author: PostAuthorResponse
     categoryId: UUID
@@ -50,7 +39,7 @@ class PostPageResponse(BaseModel):
 
 
 class PostListResponse(BaseModel):
-    items: list[PostListItemResponse]
+    items: list[PostResponse]
     page: PostPageResponse
 
 
@@ -64,7 +53,7 @@ class PostTagResponse(BaseModel):
     name: str
 
 
-class PostDetailResponse(PostListItemResponse):
+class PostDetailResponse(PostResponse):
     category: PostCategoryResponse | None
     tags: list[PostTagResponse]
     updatedAt: datetime
