@@ -9,6 +9,24 @@ on:
 jobs:
   backend-lint-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mentorproof
+          POSTGRES_PASSWORD: mentorproof
+          POSTGRES_DB: mentorproof_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U mentorproof -d mentorproof_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql+asyncpg://mentorproof:mentorproof@127.0.0.1:5432/mentorproof_test
+      TEST_DATABASE_URL: postgresql+asyncpg://mentorproof:mentorproof@127.0.0.1:5432/mentorproof_test
+      SECRET_KEY: ci-test-secret-key-min-8-chars
     defaults:
       run:
         working-directory: backend
@@ -32,6 +50,8 @@ jobs:
       - name: Ruff format check
         run: ruff format --check .
 
-      # TODO: добавить тесты позже
-      - name: Test placeholder
-        run: echo "No tests yet"
+      - name: Run migrations
+        run: alembic upgrade head
+
+      - name: Run tests
+        run: pytest -v
