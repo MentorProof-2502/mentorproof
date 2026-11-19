@@ -9,6 +9,7 @@ import {
   updateMyProfile,
 } from "../../api/client.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import SkillMetricCard from "../../components/SkillMetricCard/SkillMetricCard.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getUserReviews } from "../../api/reviewsApi.js";
@@ -472,23 +473,11 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <h2 id="skills-title">Навыки и оценки</h2>
                   </div>
                   {profile.skills.length > 0 ? (
-                    <ul className="skill-list">
+                    <div className="skill-list">
                       {profile.skills.map((skill, index) => (
-                        <li key={skill.name}>
-                          <span className={`skill-mark tone-${index + 1}`} aria-hidden="true">
-                            {skill.name.slice(0, 1)}
-                          </span>
-                          <div className="skill-main">
-                            <strong>{skill.name}</strong>
-                            <Rating value={skill.averageScore} />
-                            {(skill.completedSessionsCount !== undefined || skill.reviewsCount !== undefined) && <small className="skill-stats">{skill.completedSessionsCount || 0} занятий · {skill.uniqueLearnersCount || 0} учеников · {skill.reviewsCount || 0} отзывов</small>}
-                          </div>
-                          {skill.isExpertVerified && (
-                            <span className="verified-skill">Подтверждено экспертом</span>
-                          )}
-                        </li>
+                        <SkillMetricCard key={skill.name} skill={skill} tone={(index % 4) + 1} />
                       ))}
-                    </ul>
+                    </div>
                   ) : (
                     <p className="profile-bio">Навыки пока не добавлены.</p>
                   )}
