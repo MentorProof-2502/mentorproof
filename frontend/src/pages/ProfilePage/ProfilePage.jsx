@@ -14,8 +14,6 @@ import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getUserReviews } from "../../api/reviewsApi.js";
 import { getUserMetrics } from "../../api/metricsApi.js";
-import { mockMetrics } from "../../mocks/metrics.js";
-import { getMockUserReviews } from "../../mocks/reviews.js";
 import "./ProfilePage.css";
 
 const EMPTY_PROFILE = {
@@ -53,23 +51,36 @@ function getPublicUserIdFromPath() {
 function mergeProfileData(base, apiData) {
   const baseObj = base || EMPTY_PROFILE;
   const displayName = apiData.displayName ?? baseObj.displayName ?? "";
+  const hardSkills = apiData.hardSkills ?? apiData.skills;
+  const softSkills = apiData.softSkills
+    ? {
+        averageScore: apiData.softSkills.value ?? apiData.softSkills.averageScore ?? null,
+        reviewsCount: apiData.reviewsCount ?? apiData.softSkills.reviewsCount ?? 0,
+      }
+    : baseObj.softSkills;
+  const stats = apiData.stats
+    ? apiData.stats
+    : {
+        ...baseObj.stats,
+        completedSessionsCount: apiData.completedSessionsCount
+          ?? baseObj.stats.completedSessionsCount,
+        reviewsCount: apiData.reviewsCount ?? baseObj.stats.reviewsCount,
+      };
   return {
     ...baseObj,
     id: apiData.userId || baseObj.id,
     displayName,
     initials: getInitials(displayName),
-    avatarUrl: apiData.avatarUrl ?? "",
-    bio: apiData.bio ?? "",
-    location: apiData.location ?? "",
-    skills: Array.isArray(apiData.skills) ? apiData.skills : [],
-    softSkills: apiData.softSkills ?? { averageScore: null, reviewsCount: 0 },
-    karma: apiData.karma ?? 0,
-    stats: apiData.stats ?? {
-      completedSessionsCount: 0,
-      reviewsCount: 0,
-      uniqueLearnersCount: 0,
-    },
-    resumeUrl: apiData.resumeUrl ?? "",
+    avatarUrl: apiData.avatarUrl ?? baseObj.avatarUrl,
+    bio: apiData.bio ?? baseObj.bio,
+    location: apiData.location ?? baseObj.location,
+    skills: Array.isArray(hardSkills)
+      ? hardSkills.map((skill) => ({ ...skill, name: skill.name ?? skill.skillName }))
+      : baseObj.skills,
+    softSkills,
+    karma: apiData.karma ?? baseObj.karma,
+    stats,
+    resumeUrl: apiData.resumeUrl ?? baseObj.resumeUrl,
   };
 }
 
@@ -79,6 +90,7 @@ function Rating({ value }) {
 }
 
 function ReviewScore({ label, value }) {
+  if (value == null) return <span>{label} <b className="review-score">Нет оценки</b></span>;
   const tone = value <= 2 ? "low" : value <= 4 ? "medium" : "high";
   return <span>{label} <b className={`review-score review-score--${tone}`}>{value}/5</b></span>;
 }
@@ -98,7 +110,8 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [reviews, setReviews] = useState([]);
-  const [usesMockReviews, setUsesMockReviews] = useState(false);
+  const [reviewsUnavailable, setReviewsUnavailable] = useState(false);
+  const [metricsUnavailable, setMetricsUnavailable] = useState(false);
   const [formValues, setFormValues] = useState({
     displayName: "",
     avatarUrl: "",
@@ -197,14 +210,14 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     getUserReviews(profile.id)
       .then((items) => {
         if (!isCancelled) {
-          setUsesMockReviews(false);
+          setReviewsUnavailable(false);
           setReviews(items);
         }
       })
       .catch((error) => {
-        if (!isCancelled && error?.status === 404) {
-          setUsesMockReviews(true);
-          setReviews(getMockUserReviews());
+        if (!isCancelled) {
+          setReviews([]);
+          setReviewsUnavailable(error?.status === 404);
         }
       });
 
@@ -217,12 +230,13 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 
     getUserMetrics(profile.id)
       .then((metrics) => {
-        if (!isCancelled) setProfile((current) => mergeProfileData(current, metrics));
+        if (!isCancelled) {
+          setMetricsUnavailable(false);
+          setProfile((current) => mergeProfileData(current, metrics));
+        }
       })
       .catch((error) => {
-        if (!isCancelled && error?.status === 404) {
-          setProfile((current) => mergeProfileData(current, mockMetrics));
-        }
+        if (!isCancelled) setMetricsUnavailable(error?.status === 404);
       });
 
     return () => { isCancelled = true; };
@@ -472,6 +486,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <p>HARD SKILLS</p>
                     <h2 id="skills-title">Навыки и оценки</h2>
                   </div>
+                  {metricsUnavailable && <p className="reviews-demo-note">Показатели пока недоступны: сервис метрик ещё не подключён.</p>}
                   {profile.skills.length > 0 ? (
                     <div className="skill-list">
                       {profile.skills.map((skill, index) => (
@@ -488,7 +503,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <p>ПОДТВЕРЖДЁННАЯ ПРАКТИКА</p>
                     <h2 id="reviews-title">Отзывы после занятий</h2>
                   </div>
-                  {usesMockReviews && <p className="reviews-demo-note">Показаны демо-отзывы: сервис отзывов ещё не подключён.</p>}
+                  {reviewsUnavailable && <p className="reviews-demo-note">Отзывы пока недоступны: сервис отзывов ещё не подключён.</p>}
                   {reviews.length > 0 ? (
                     <ul className="reviews-list">
                       {reviews.map((review) => (
@@ -503,9 +518,9 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                           </div>
                           <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
                           <div className="review-item__scores">
-                            <ReviewScore label="Знания" value={review.knowledgeScore} />
-                            <ReviewScore label="Коммуникация" value={review.communicationScore} />
-                            <ReviewScore label="Результат" value={review.outcomeScore} />
+                            <ReviewScore label="Знания" value={review.scores?.knowledge ?? review.knowledgeScore} />
+                            <ReviewScore label="Коммуникация" value={review.scores?.communication ?? review.communicationScore} />
+                            <ReviewScore label="Результат" value={review.scores?.effectiveness ?? review.effectivenessScore ?? review.outcomeScore} />
                           </div>
                           {review.comment && <p className="review-item__comment">{review.comment}</p>}
                         </li>

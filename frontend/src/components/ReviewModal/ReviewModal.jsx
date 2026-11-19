@@ -4,11 +4,11 @@ import "./ReviewModal.css";
 const CRITERIA = [
   ["knowledgeScore", "Знание предмета"],
   ["communicationScore", "Коммуникация"],
-  ["outcomeScore", "Результативность"],
+  ["effectivenessScore", "Результативность"],
 ];
 
 function ReviewModal({ onClose, onSubmit, session }) {
-  const [values, setValues] = useState({ knowledgeScore: 0, communicationScore: 0, outcomeScore: 0, comment: "" });
+  const [values, setValues] = useState({ knowledgeScore: 0, communicationScore: 0, effectivenessScore: 0, comment: "" });
   const [isSaving, setIsSaving] = useState(false);
   const isComplete = CRITERIA.every(([key]) => values[key] > 0);
 
