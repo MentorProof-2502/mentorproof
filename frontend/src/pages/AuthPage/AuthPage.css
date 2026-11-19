@@ -38,8 +38,8 @@
 .auth-shell {
   width: min(var(--page-max), calc(100% - 2 * var(--page-gutter)));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(400px, 1fr);
-  gap: clamp(48px, 8vw, 96px);
+  grid-template-columns: minmax(0, 1.18fr) minmax(360px, 0.82fr);
+  gap: clamp(56px, 9vw, 120px);
   margin: auto;
   padding: 42px 0;
 }
@@ -48,7 +48,7 @@
 
 .intro-tag {
   width: fit-content;
-  margin: 0 0 26px;
+  margin: 12px 0 26px;
   padding: 5px 8px;
   border-radius: 4px;
   background: #e6f0d7;
@@ -58,42 +58,40 @@
 }
 
 .intro-copy h1 {
-  max-width: 480px;
+  max-width: 520px;
   margin: 0;
   color: var(--ink);
-  font-size: clamp(34px, 3.3vw, 46px);
+  font-size: clamp(32px, 3vw, 42px);
   font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
 }
+
+.intro-title__first-line { white-space: nowrap; }
 
 .intro-copy > p:last-child {
-  max-width: 390px;
-  margin: 24px 0 22px;
+  max-width: 420px;
+  margin: 18px 0 22px;
   color: var(--muted);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
-.intro-photo-placeholder {
-  aspect-ratio: 1.48;
-  display: grid;
-  place-items: center;
+.intro-photo {
+  aspect-ratio: 1.58;
   overflow: hidden;
-  border-radius: 9px;
-  border: 1px dashed #bdc6af;
-  background:
-    linear-gradient(135deg, rgba(147, 184, 107, 0.22), transparent 52%),
-    linear-gradient(45deg, #e5ddc7, #c9d1bd);
-  color: #5c7561;
-  font-size: 12px;
+  margin: 28px 0 0;
+  border-radius: 8px;
+  border: 1px solid #c4d0b6;
+  background: #dfe6d1;
 }
 
-.intro-photo-placeholder span {
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 5px;
-  background: rgba(255, 254, 250, 0.75);
+.intro-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
 }
 
 .intro-benefits {
@@ -109,25 +107,20 @@
 }
 
 .intro-benefits li {
-  position: relative;
-  padding-left: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.intro-benefits li::before {
-  position: absolute;
-  top: 1px;
-  left: 0;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid #47785d;
-  border-radius: 3px;
-  content: "";
+.intro-benefits .icon {
+  flex: none;
+  margin-top: 1px;
+  color: #47785d;
 }
-
-.intro-benefits li:nth-child(2)::before { border-radius: 2px 2px 0 0; }
-.intro-benefits li:nth-child(3)::before { border-radius: 50%; }
 
 .auth-panel {
+  width: min(100%, 390px);
+  justify-self: end;
   align-self: center;
   min-width: 0;
   padding: 10px 0;
@@ -298,6 +291,7 @@
   .auth-shell { width: min(100% - 40px, 520px); padding-block: 26px; }
   .intro-tag { margin-bottom: 18px; }
   .intro-copy h1 { font-size: 34px; }
+  .intro-title__first-line { white-space: normal; }
   .intro-benefits { grid-template-columns: 1fr; gap: 12px; }
   .auth-footer { width: calc(100% - 40px); align-items: flex-start; flex-direction: column; }
   .auth-footer nav { gap: 16px; flex-wrap: wrap; }

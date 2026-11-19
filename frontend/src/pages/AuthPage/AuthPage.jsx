@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { loginUser, registerUser } from "../../api/client.js";
+import authLearningImage from "../../assets/auth-learning.png";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import Icon from "../../components/Icon/Icon.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import "./AuthPage.css";
 
@@ -156,9 +158,9 @@ function AuthPage({ initialMode = "login", navigate = null }) {
             <p className="intro-tag">Сообщество взаимного обучения</p>
             <div className="intro-copy">
               <h1>
-                {isRegister
-                  ? "Не знать — нормально. Разбираться вместе — лучше."
-                  : "Учиться — вместе. Расти — на практике."}
+                <span className="intro-title__first-line">Не знать — нормально.</span>
+                <br />
+                Разбираться вместе — лучше.
               </h1>
               <p>
                 {isRegister
@@ -167,25 +169,37 @@ function AuthPage({ initialMode = "login", navigate = null }) {
               </p>
             </div>
 
-            <div className="intro-photo-placeholder" aria-label="Место для фотографии занятий">
-              <span>Фотография сообщества</span>
-            </div>
+            <figure className="intro-photo">
+              <img
+                src={authLearningImage}
+                alt="Два участника обсуждают задачу за ноутбуком"
+              />
+            </figure>
 
             <ul className="intro-benefits">
               <li>
-                Спросить
-                <br />
-                без неловкости
+                <Icon name="chat" size={17} />
+                <span>
+                  Спросить
+                  <br />
+                  без неловкости
+                </span>
               </li>
               <li>
-                Потренироваться
-                <br />
-                на своей задаче
+                <Icon name="users" size={17} />
+                <span>
+                  Потренироваться
+                  <br />
+                  на своей задаче
+                </span>
               </li>
               <li>
-                Подтвердить
-                <br />
-                конкретный навык
+                <Icon name="spark" size={17} />
+                <span>
+                  Подтвердить
+                  <br />
+                  конкретный навык
+                </span>
               </li>
             </ul>
           </aside>
