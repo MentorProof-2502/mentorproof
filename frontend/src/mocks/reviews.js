@@ -9,7 +9,7 @@ const mockReviews = [
     sessionEndedAt: "2026-11-17T17:30:00+03:00",
     knowledgeScore: 5,
     communicationScore: 5,
-    outcomeScore: 4,
+    effectivenessScore: 4,
     comment: "Ксения подробно разобрала мои вопросы и дала понятный план следующей практики.",
   },
 ];

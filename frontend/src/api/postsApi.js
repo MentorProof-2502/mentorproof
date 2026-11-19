@@ -25,6 +25,11 @@ export function getPosts({ categoryId = "", skillId = "", search = "", cursor = 
   return apiRequest(`/posts?${params}`, { skipAuth: true });
 }
 
+// Получить публикацию для детальной страницы
+export function getPost(postId) {
+  return apiRequest(`/posts/${postId}`, { skipAuth: true });
+}
+
 // Создать новую публикацию
 export function createPost(post) {
   return apiRequest("/posts", {

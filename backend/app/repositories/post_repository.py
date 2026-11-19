@@ -7,6 +7,8 @@ from sqlalchemy import func, or_, select, tuple_
 from app.core.database import AsyncSessionLocal
 from app.models.comment import Comment
 from app.models.hub_post import HubPost
+from app.models.profile import Profile
+from app.models.skill_tag import SkillTag
 
 
 class PostgresPostRepository:
@@ -55,7 +57,12 @@ class PostgresPostRepository:
         limit: int = 20,
         cursor: UUID | None = None,
     ) -> tuple[list[HubPost], str | None]:
-        query = select(HubPost).where(HubPost.status == "published")
+        query = (
+            select(HubPost)
+            .outerjoin(SkillTag, HubPost.skill_id == SkillTag.id)
+            .outerjoin(Profile, HubPost.author_id == Profile.user_id)
+            .where(HubPost.status == "published")
+        )
         if category_id is not None:
             query = query.where(HubPost.category_id == category_id)
         if skill_id is not None:
@@ -67,6 +74,8 @@ class PostgresPostRepository:
                 or_(
                     HubPost.title.icontains(search, autoescape=True),
                     HubPost.content.icontains(search, autoescape=True),
+                    SkillTag.name.icontains(search, autoescape=True),
+                    Profile.display_name.icontains(search, autoescape=True),
                 )
             )
 
