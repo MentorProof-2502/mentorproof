@@ -3,7 +3,7 @@ import {
   getCategories,
   getSkills,
   createPost,
-} from "../api/postsApi";
+} from "../../api/postsApi.js";
 
 import "./CreatePostModal.css";
 
@@ -67,7 +67,7 @@ function CreatePostModal({ onClose, onCreated }) {
 
     const timer = setTimeout(async () => {
       try {
-        const data = await getSkills({ query: skillQuery, categoryId });
+        const data = await getSkills(skillQuery);
 
         if (!cancelled) {
           setSkills(data?.items || []);
@@ -84,7 +84,7 @@ function CreatePostModal({ onClose, onCreated }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [categoryId, skillQuery, skillId]);
+  }, [skillQuery, skillId]);
 
   // Выбор навыка из списка
   function handleSkillSelect(skill) {
@@ -163,10 +163,13 @@ function CreatePostModal({ onClose, onCreated }) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="create-post-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-post-title"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="modal-header">
-          <h2>Создать публикацию</h2>
+          <h2 id="create-post-title">Создать публикацию</h2>
 
           <button
             type="button"

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { getAccessToken } from "../api/client.js";
-import { useAuth } from "../context/AuthContext.jsx";
+import { getAccessToken } from "../../api/client.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 
 function defaultNavigate(path) {
   window.location.assign(path);

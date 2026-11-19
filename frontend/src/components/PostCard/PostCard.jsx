@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Icon from "../ui/Icon.jsx";
+import Icon from "../Icon/Icon.jsx";
 
 function PostCard({ post, onContact }) {
   return (

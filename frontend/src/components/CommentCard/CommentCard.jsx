@@ -1,4 +1,4 @@
-import Icon from "../ui/Icon.jsx";
+import Icon from "../Icon/Icon.jsx";
 import "./CommentCard.css";
 
 function CommentCard({ comment, disabled, onToggleReaction }) {

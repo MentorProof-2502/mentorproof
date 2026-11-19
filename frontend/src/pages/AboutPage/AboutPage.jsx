@@ -43,7 +43,7 @@ function AboutPage() {
           </span>
           <div className="about-hero__actions">
             <Link to="/register">Присоединиться к сообществу</Link>
-            <Link className="about-hero__secondary" to="/">Посмотреть ленту</Link>
+            <Link className="about-hero__secondary" to="/hubs">Посмотреть ленту</Link>
           </div>
         </section>
 

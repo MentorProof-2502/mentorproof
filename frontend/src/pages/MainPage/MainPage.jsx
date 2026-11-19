@@ -1,61 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getCategories, getPosts, getSkills } from "../../api/postsApi.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CategoryTabs from "../../components/CategoryTabs/CategoryTabs.jsx";
-import CreatePostModal from "../../components/CreatePostModal.jsx";
+import CreatePostModal from "../../components/CreatePostModal/CreatePostModal.jsx";
 import FeedSidebar from "../../components/FeedSidebar/FeedSidebar.jsx";
-import Header from "../../components/layout/Header.jsx";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import PostCard from "../../components/PostCard/PostCard.jsx";
-import Icon from "../../components/ui/Icon.jsx";
+import Icon from "../../components/Icon/Icon.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
+import { categories, posts, skills } from "../../mocks/posts.js";
 import "./MainPage.css";
 
-const PAGE_SIZE = 6;
-const TONES = ["clay", "blue", "gold", "mint", "violet"];
-const ALL_CATEGORY = { id: "all", name: "Все хабы" };
-const ALL_SKILL = { id: "all", name: "Все навыки" };
-
-function getInitials(displayName = "") {
-  return displayName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-function formatPostDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Дата не указана";
-  return new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "short",
-    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function toPostCard(post, categoryNames, skillNames, index) {
-  const authorName = post.author?.displayName || "Неизвестный пользователь";
-  return {
-    id: post.id,
-    authorId: post.author?.id,
-    categoryId: post.categoryId,
-    category: categoryNames.get(post.categoryId) || "Хаб",
-    skillId: post.skillId,
-    skill: post.skillId ? skillNames.get(post.skillId) || "Навык" : "Без навыка",
-    author: authorName,
-    initials: getInitials(authorName) || "?",
-    time: formatPostDate(post.createdAt),
-    title: post.title,
-    excerpt: post.content,
-    comments: post.commentsCount ?? 0,
-    tone: TONES[index % TONES.length],
-  };
-}
+const PAGE_SIZE = 3;
 
 function MainPage() {
   const navigate = useNavigate();
@@ -63,18 +20,11 @@ function MainPage() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [activeSkill, setActiveSkill] = useState("all");
-  const [categories, setCategories] = useState([ALL_CATEGORY]);
-  const [skills, setSkills] = useState([ALL_SKILL]);
-  const [rawPosts, setRawPosts] = useState([]);
-  const [nextCursor, setNextCursor] = useState(null);
-  const [catalogReady, setCatalogReady] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [feedError, setFeedError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const [notice, setNotice] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const requestId = useRef(0);
+  const filterLoadingTimer = useRef(null);
   const currentUser = auth?.user
     ? {
         displayName: auth.user.displayName || auth.user.email,
@@ -83,68 +33,10 @@ function MainPage() {
     : null;
   const debouncedQuery = useDebouncedValue(query);
 
-  const categoryNames = useMemo(
-    () => new Map(categories.map((category) => [category.id, category.name])),
-    [categories],
-  );
-  const skillNames = useMemo(
-    () => new Map(skills.map((skill) => [skill.id, skill.name])),
-    [skills],
-  );
-  const posts = useMemo(
-    () => rawPosts.map((post, index) => toPostCard(post, categoryNames, skillNames, index)),
-    [rawPosts, categoryNames, skillNames],
-  );
-
   useEffect(() => {
-    let cancelled = false;
-
-    Promise.all([getCategories(), getSkills()])
-      .then(([categoryItems, skillPage]) => {
-        if (cancelled) return;
-        setCategories([ALL_CATEGORY, ...(Array.isArray(categoryItems) ? categoryItems : [])]);
-        setSkills([ALL_SKILL, ...(skillPage?.items || [])]);
-        setCatalogReady(true);
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setFeedError(error?.message || "Не удалось загрузить каталог хабов и навыков.");
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    const timer = window.setTimeout(() => setIsLoading(false), 380);
+    return () => window.clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    if (!catalogReady) return undefined;
-    const currentRequest = ++requestId.current;
-
-    getPosts({
-      categoryId: activeCategory === "all" ? "" : activeCategory,
-      skillId: activeSkill === "all" ? "" : activeSkill,
-      search: debouncedQuery,
-      limit: PAGE_SIZE,
-    })
-      .then((data) => {
-        if (requestId.current !== currentRequest) return;
-        setRawPosts(data?.items || []);
-        setNextCursor(data?.page?.nextCursor || null);
-      })
-      .catch((error) => {
-        if (requestId.current !== currentRequest) return;
-        setRawPosts([]);
-        setNextCursor(null);
-        setFeedError(error?.message || "Не удалось загрузить публикации.");
-      })
-      .finally(() => {
-        if (requestId.current === currentRequest) setIsLoading(false);
-      });
-
-    return undefined;
-  }, [activeCategory, activeSkill, catalogReady, debouncedQuery, reloadKey]);
 
   useEffect(() => {
     function focusSearch(event) {
@@ -164,57 +56,53 @@ function MainPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  function selectCategory(categoryId) {
+  useEffect(
+    () => () => {
+      if (filterLoadingTimer.current) {
+        window.clearTimeout(filterLoadingTimer.current);
+      }
+    },
+    [],
+  );
+
+  const filteredPosts = useMemo(() => {
+    const normalizedQuery = debouncedQuery.trim().toLowerCase();
+
+    return posts.filter((post) => {
+      const matchesCategory = activeCategory === "all" || post.categoryId === activeCategory;
+      const matchesSkill = activeSkill === "all" || post.skillId === activeSkill;
+      const searchableText = [post.title, post.excerpt, post.category, post.skill, post.author]
+        .join(" ")
+        .toLowerCase();
+      return matchesCategory && matchesSkill && (!normalizedQuery || searchableText.includes(normalizedQuery));
+    });
+  }, [activeCategory, activeSkill, debouncedQuery]);
+
+  const visiblePosts = filteredPosts.slice(0, visibleCount);
+
+  function simulateFilterLoading(nextAction) {
+    if (filterLoadingTimer.current) {
+      window.clearTimeout(filterLoadingTimer.current);
+    }
     setIsLoading(true);
-    setFeedError("");
-    setActiveCategory(categoryId);
-    setActiveSkill("all");
+    nextAction();
+    setVisibleCount(PAGE_SIZE);
+    filterLoadingTimer.current = window.setTimeout(() => setIsLoading(false), 260);
   }
 
-  function resetFilters() {
-    setIsLoading(true);
-    setFeedError("");
-    setQuery("");
-    setActiveCategory("all");
-    setActiveSkill("all");
+  function selectCategory(categoryId) {
+    simulateFilterLoading(() => setActiveCategory(categoryId));
   }
 
   function selectSkill(skillId) {
-    setIsLoading(true);
-    setFeedError("");
-    setActiveSkill(skillId);
+    simulateFilterLoading(() => setActiveSkill(skillId));
   }
 
-  function changeQuery(value) {
-    setIsLoading(true);
-    setFeedError("");
-    setQuery(value);
-  }
-
-  function retryFeed() {
-    setIsLoading(true);
-    setFeedError("");
-    setReloadKey((value) => value + 1);
-  }
-
-  async function loadMore() {
-    if (!nextCursor || isLoadingMore) return;
-    setIsLoadingMore(true);
-    try {
-      const data = await getPosts({
-        categoryId: activeCategory === "all" ? "" : activeCategory,
-        skillId: activeSkill === "all" ? "" : activeSkill,
-        search: debouncedQuery,
-        cursor: nextCursor,
-        limit: PAGE_SIZE,
-      });
-      setRawPosts((items) => [...items, ...(data?.items || [])]);
-      setNextCursor(data?.page?.nextCursor || null);
-    } catch (error) {
-      setFeedError(error?.message || "Не удалось загрузить следующую страницу.");
-    } finally {
-      setIsLoadingMore(false);
-    }
+  function resetFilters() {
+    setQuery("");
+    setActiveCategory("all");
+    setActiveSkill("all");
+    setVisibleCount(PAGE_SIZE);
   }
 
   function showIntegrationNotice(message) {
@@ -228,7 +116,7 @@ function MainPage() {
 
   return (
     <div className="main-page">
-      <Header user={currentUser} onLogout={handleLogout} />
+      <SiteHeader user={currentUser} onLogout={handleLogout} />
 
       <div className={currentUser ? "main-workspace" : "main-workspace main-workspace--guest"}>
         {currentUser && <WorkspaceSidebar activeItem="Хабы" />}
@@ -261,7 +149,7 @@ function MainPage() {
                 <input
                   type="search"
                   value={query}
-                  onChange={(event) => changeQuery(event.target.value)}
+                  onChange={(event) => setQuery(event.target.value)}
                   placeholder="Поиск по вопросам, навыкам и авторам"
                 />
                 <kbd>⌘ K</kbd>
@@ -280,7 +168,7 @@ function MainPage() {
                     <p className="section-kicker">СВЕЖИЕ ВОПРОСЫ</p>
                     <h2 id="feed-list-title">Обсуждения в хабах</h2>
                   </div>
-                  <span>{posts.length} тем</span>
+                  <span>{filteredPosts.length} тем</span>
                 </div>
 
                 <div className="feed-list" aria-live="polite" aria-busy={isLoading}>
@@ -291,17 +179,8 @@ function MainPage() {
                         <div><span /><span /><span /></div>
                       </div>
                     ))
-                  ) : feedError ? (
-                    <div className="empty-feed" role="alert">
-                      <span><Icon name="search" size={28} /></span>
-                      <h3>Не удалось загрузить публикации</h3>
-                      <p>{feedError}</p>
-                      <button type="button" onClick={retryFeed}>
-                        Повторить
-                      </button>
-                    </div>
-                  ) : posts.length > 0 ? (
-                    posts.map((post) => (
+                  ) : filteredPosts.length > 0 ? (
+                    visiblePosts.map((post) => (
                       <PostCard
                         key={post.id}
                         post={post}
@@ -320,14 +199,13 @@ function MainPage() {
                       <button type="button" onClick={resetFilters}>Сбросить фильтры</button>
                     </div>
                   )}
-                  {!isLoading && !feedError && nextCursor && (
+                  {!isLoading && visibleCount < filteredPosts.length && (
                     <button
                       className="load-more-button"
                       type="button"
-                      disabled={isLoadingMore}
-                      onClick={loadMore}
+                      onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                     >
-                      {isLoadingMore ? "Загрузка…" : "Показать ещё"}
+                      Показать ещё
                     </button>
                   )}
                 </div>
@@ -353,8 +231,7 @@ function MainPage() {
       {isCreateOpen && (
         <CreatePostModal
           onClose={() => setIsCreateOpen(false)}
-          onCreated={(post) => {
-            setRawPosts((items) => [post, ...items]);
+          onCreated={() => {
             setIsCreateOpen(false);
             showIntegrationNotice("Публикация создана.");
           }}

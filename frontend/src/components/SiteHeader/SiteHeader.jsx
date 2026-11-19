@@ -21,7 +21,7 @@ function BellIcon() {
   );
 }
 
-function UserActions({ user }) {
+function UserActions({ user, onLogout }) {
   const displayName = user.displayName ?? user.name ?? "";
   const unreadCount = Number(user.unreadCount) || 0;
 
@@ -51,11 +51,17 @@ function UserActions({ user }) {
         <Avatar src={user.avatarUrl} name={displayName} size={38} />
         <span className="site-header__user-name">{displayName}</span>
       </a>
+
+      {onLogout && (
+        <button className="site-header__logout" type="button" onClick={onLogout}>
+          Выйти
+        </button>
+      )}
     </>
   );
 }
 
-export default function SiteHeader({ user = null, beta = true, children }) {
+export default function SiteHeader({ user = null, beta = true, children, onLogout }) {
   const brandHref = user ? "/hubs" : "/about";
 
   return (
@@ -69,7 +75,7 @@ export default function SiteHeader({ user = null, beta = true, children }) {
       <div className="site-header__actions">
         {children ??
           (user ? (
-            <UserActions user={user} />
+            <UserActions user={user} onLogout={onLogout} />
           ) : (
             <>
               <a className="site-header__login" href="/login">

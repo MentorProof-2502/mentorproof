@@ -5,7 +5,7 @@ import { createSessionReview, getSessionReview } from "../../api/reviewsApi.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import SessionCard from "../../components/SessionCard/SessionCard.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
-import Icon from "../../components/ui/Icon.jsx";
+import Icon from "../../components/Icon/Icon.jsx";
 import ReviewModal from "../../components/ReviewModal/ReviewModal.jsx";
 import { getMockSessionReview, saveMockSessionReview } from "../../mocks/reviews.js";
 import { useAuth } from "../../context/AuthContext.jsx";

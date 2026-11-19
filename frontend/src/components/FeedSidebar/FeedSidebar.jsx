@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Icon from "../ui/Icon.jsx";
+import Icon from "../Icon/Icon.jsx";
 import "./feed-sidebar.css";
 
 function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onShowNotice }) {

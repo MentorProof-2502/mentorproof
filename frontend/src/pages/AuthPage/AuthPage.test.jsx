@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ProtectedRoute from "../../components/ProtectedRoute.jsx";
+import ProtectedRoute from "../../components/ProtectedRoute/ProtectedRoute.jsx";
 import { AuthProvider, useAuth } from "../../context/AuthContext.jsx";
 import AuthPage from "./AuthPage.jsx";
 

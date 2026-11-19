@@ -5,7 +5,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute.jsx";
 import AboutPage from "./pages/AboutPage/AboutPage.jsx";
 import AuthPage from "./pages/AuthPage/AuthPage.jsx";
 import MainPage from "./pages/MainPage/MainPage.jsx";

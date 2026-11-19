@@ -2,32 +2,22 @@ import { apiRequest } from "./client";
 
 // Получить список категорий (хабов)
 export function getCategories() {
-  return apiRequest("/categories", { skipAuth: true });
+  return apiRequest("/api/v1/categories");
 }
 
-// Получить список навыков по поисковому запросу и/или категории
-export function getSkills({ query = "", categoryId = "", limit = 100 } = {}) {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (query.trim()) params.set("query", query.trim());
-  if (categoryId) params.set("categoryId", categoryId);
+// Получить список навыков по поисковому запросу
+export function getSkills(query) {
+  const params = new URLSearchParams({
+    query,
+    limit: "20",
+  });
 
-  return apiRequest(`/skills?${params}`, { skipAuth: true });
-}
-
-// Получить страницу общей ленты с серверными фильтрами
-export function getPosts({ categoryId = "", skillId = "", search = "", cursor = "", limit = 6 } = {}) {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (categoryId) params.set("categoryId", categoryId);
-  if (skillId) params.set("skillId", skillId);
-  if (search.trim()) params.set("search", search.trim());
-  if (cursor) params.set("cursor", cursor);
-
-  return apiRequest(`/posts?${params}`, { skipAuth: true });
+  return apiRequest(`/api/v1/skills?${params}`);
 }
 
 // Создать новую публикацию
 export function createPost(post) {
-  return apiRequest("/posts", {
+  return apiRequest("/api/v1/posts", {
     method: "POST",
     body: JSON.stringify(post),
   });

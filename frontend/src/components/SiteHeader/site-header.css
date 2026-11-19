@@ -19,6 +19,8 @@
 .site-header__icon { position: relative; display: grid; place-items: center; width: 35px; height: 35px; border: 0; border-radius: 5px; color: var(--brand); background: transparent; }.site-header__icon:hover { background: var(--green-soft); }
 .site-header__count { position: absolute; top: 2px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; color: #fff; background: #bc5a49; font-size: 8px; font-weight: 700; line-height: 15px; text-align: center; }
 .site-header__divider { width: 1px; height: 22px; background: var(--line); }.site-header__user { min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; font-size: 11px; text-decoration: none; }.site-header__user:hover .site-header__user-name { color: var(--brand); }.site-header__user-name { overflow: hidden; max-width: 170px; white-space: nowrap; text-overflow: ellipsis; }
+.site-header__logout { padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--text-muted); background: transparent; font-size: 10px; font-weight: 700; }
+.site-header__logout:hover { border-color: var(--brand); color: var(--brand); }
 
 @media (max-width: 720px) { .site-header__user-name { display: none; }.site-header__actions { gap: 7px; } }
 @media (max-width: 560px) { .site-header { min-height: 56px; padding: 8px 14px; }.site-header__brand { font-size: 14px; }.site-header__brand .logo { width: 25px; height: 25px; }.site-header__beta,.site-header__divider { display: none; } }
