@@ -7,7 +7,11 @@ import {
   logoutUser,
   updateMyProfile,
 } from "../../api/client.js";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getUserReviews } from "../../api/reviewsApi.js";
+import { getMockUserReviews } from "../../mocks/reviews.js";
 import "./ProfilePage.css";
 
 const EMPTY_PROFILE = {
@@ -84,6 +88,8 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [usesMockReviews, setUsesMockReviews] = useState(false);
   const [formValues, setFormValues] = useState({
     displayName: "",
     avatarUrl: "",
@@ -173,6 +179,27 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     };
   }, [isOwnProfile, navigate, userId]);
 
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) return undefined;
+    let isCancelled = false;
+
+    getUserReviews(profile.id)
+      .then((items) => {
+        if (!isCancelled) {
+          setUsesMockReviews(false);
+          setReviews(items);
+        }
+      })
+      .catch((error) => {
+        if (!isCancelled && error?.status === 404) {
+          setUsesMockReviews(true);
+          setReviews(getMockUserReviews());
+        }
+      });
+
+    return () => { isCancelled = true; };
+  }, [isOwnProfile, profile?.id]);
+
   function updateForm(event) {
     const { name, value } = event.target;
     setFormValues((current) => ({ ...current, [name]: value }));
@@ -234,38 +261,31 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }
 
   const headerUser = isOwnProfile && profile ? profile : viewer;
+  const hasAuthenticatedViewer = Boolean(getAccessToken());
 
   return (
     <div className="profile-page">
-      <header className="profile-header">
-        <a className="profile-brand" href="/" aria-label="Репка — на главную">
-          <span aria-hidden="true">Р</span>
-          <strong>Репка</strong>
-        </a>
-        <nav aria-label="Основная навигация">
-          <a href="/">Главная</a>
-          <a href="/#hubs">Хабы</a>
-          <a href="/profile" aria-current={isOwnProfile ? "page" : undefined}>Профиль</a>
-        </nav>
-        {headerUser ? (
-          <a
-            className="profile-header-user"
-            href="/profile"
-            aria-label={`Пользователь ${headerUser.displayName}`}
-          >
-            <span>{headerUser.initials}</span>
-            <strong>{headerUser.displayName}</strong>
-          </a>
-        ) : (
-          <a className="profile-header-user" href="/login">
-            <strong>Войти</strong>
-          </a>
-        )}
-      </header>
+      <div className="profile-app-shell">
+        <SiteHeader
+          user={
+            headerUser
+              ? { displayName: headerUser.displayName, avatarUrl: headerUser.avatarUrl }
+              : null
+          }
+        />
 
-      <main className="profile-main">
+        <div
+          className={
+            hasAuthenticatedViewer
+              ? "profile-app-body"
+              : "profile-app-body profile-app-body--guest"
+          }
+        >
+          {hasAuthenticatedViewer && <WorkspaceSidebar activeItem="" />}
+          <div className="profile-app-content">
+            <main className="profile-main">
         <div className="profile-breadcrumbs" aria-label="Хлебные крошки">
-          <a href="/">Главная</a>
+          <a href="/hubs">Главная</a>
           <span aria-hidden="true">/</span>
           <span>{isOwnProfile ? "Мой профиль" : "Профиль участника"}</span>
         </div>
@@ -444,6 +464,26 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <p className="profile-bio">Навыки пока не добавлены.</p>
                   )}
                 </section>
+
+                <section className="profile-card reviews-card" aria-labelledby="reviews-title">
+                  <div className="card-heading">
+                    <p>ОТЗЫВЫ УЧЕНИКОВ</p>
+                    <h2 id="reviews-title">Отзывы после занятий</h2>
+                  </div>
+                  {usesMockReviews && <p className="reviews-demo-note">Показаны демо-отзывы: сервис отзывов ещё не подключён.</p>}
+                  {reviews.length > 0 ? (
+                    <ul className="reviews-list">
+                      {reviews.map((review) => (
+                        <li key={review.id}>
+                          <div className="review-item__top"><strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong><time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time></div>
+                          <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
+                          <div className="review-item__scores"><span>Знания <b>{review.knowledgeScore}/5</b></span><span>Коммуникация <b>{review.communicationScore}/5</b></span><span>Результат <b>{review.outcomeScore}/5</b></span></div>
+                          {review.comment && <p className="review-item__comment">{review.comment}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="profile-bio">Отзывов после занятий пока нет.</p>}
+                </section>
               </div>
 
               <aside className="profile-sidebar" aria-label="Репутация профиля">
@@ -485,10 +525,13 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
         )}
       </main>
 
-      <footer className="profile-footer">
-        <span>© 2026 Репка</span>
-        <span>Знания становятся ценнее, когда ими делятся.</span>
-      </footer>
+            <footer className="profile-footer">
+              <span>© 2026 Репка</span>
+              <span>Знания становятся ценнее, когда ими делятся.</span>
+            </footer>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
