@@ -10,6 +10,8 @@ import {
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getUserReviews } from "../../api/reviewsApi.js";
+import { getMockUserReviews } from "../../mocks/reviews.js";
 import "./ProfilePage.css";
 
 const EMPTY_PROFILE = {
@@ -86,6 +88,8 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [usesMockReviews, setUsesMockReviews] = useState(false);
   const [formValues, setFormValues] = useState({
     displayName: "",
     avatarUrl: "",
@@ -174,6 +178,27 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
       isCancelled = true;
     };
   }, [isOwnProfile, navigate, userId]);
+
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) return undefined;
+    let isCancelled = false;
+
+    getUserReviews(profile.id)
+      .then((items) => {
+        if (!isCancelled) {
+          setUsesMockReviews(false);
+          setReviews(items);
+        }
+      })
+      .catch((error) => {
+        if (!isCancelled && error?.status === 404) {
+          setUsesMockReviews(true);
+          setReviews(getMockUserReviews());
+        }
+      });
+
+    return () => { isCancelled = true; };
+  }, [isOwnProfile, profile?.id]);
 
   function updateForm(event) {
     const { name, value } = event.target;
@@ -438,6 +463,26 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   ) : (
                     <p className="profile-bio">Навыки пока не добавлены.</p>
                   )}
+                </section>
+
+                <section className="profile-card reviews-card" aria-labelledby="reviews-title">
+                  <div className="card-heading">
+                    <p>ОТЗЫВЫ УЧЕНИКОВ</p>
+                    <h2 id="reviews-title">Отзывы после занятий</h2>
+                  </div>
+                  {usesMockReviews && <p className="reviews-demo-note">Показаны демо-отзывы: сервис отзывов ещё не подключён.</p>}
+                  {reviews.length > 0 ? (
+                    <ul className="reviews-list">
+                      {reviews.map((review) => (
+                        <li key={review.id}>
+                          <div className="review-item__top"><strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong><time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time></div>
+                          <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
+                          <div className="review-item__scores"><span>Знания <b>{review.knowledgeScore}/5</b></span><span>Коммуникация <b>{review.communicationScore}/5</b></span><span>Результат <b>{review.outcomeScore}/5</b></span></div>
+                          {review.comment && <p className="review-item__comment">{review.comment}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="profile-bio">Отзывов после занятий пока нет.</p>}
                 </section>
               </div>
 

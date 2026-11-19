@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getSessionReview, getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
+import { getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
+import { createSessionReview, getSessionReview } from "../../api/reviewsApi.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import SessionCard from "../../components/SessionCard/SessionCard.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import Icon from "../../components/ui/Icon.jsx";
+import ReviewModal from "../../components/ReviewModal/ReviewModal.jsx";
+import { getMockSessionReview, saveMockSessionReview } from "../../mocks/reviews.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { filterMockSessions } from "../../mocks/sessions.js";
 import "./SessionsPage.css";
@@ -94,8 +97,13 @@ function SessionsPage() {
   }
 
   async function checkReview(session) {
+    if (getMockSessionReview(session.id)) {
+      setNotice("Отзыв по этому занятию уже оставлен.");
+      return;
+    }
+
     if (usesMockSessions) {
-      setNotice("Демо: форма отзыва появится после реализации отзывов.");
+      setModal({ type: "review", session, isMock: true });
       return;
     }
 
@@ -103,8 +111,25 @@ function SessionsPage() {
       await getSessionReview(session.id);
       setNotice("Отзыв по этому занятию уже оставлен.");
     } catch (requestError) {
-      if (requestError.status === 404) navigate(`/sessions/${session.id}/review`);
+      if (requestError.status === 404) setModal({ type: "review", session, isMock: false });
       else setNotice(requestError.message);
+    }
+  }
+
+  async function submitReview(session, payload, isMock) {
+    try {
+      if (isMock) saveMockSessionReview(session, payload);
+      else await createSessionReview(session.id, payload);
+      setModal(null);
+      setNotice(isMock ? "Демо: отзыв сохранён." : "Отзыв сохранён.");
+    } catch (requestError) {
+      if (requestError.status === 404) {
+        saveMockSessionReview(session, payload);
+        setModal(null);
+        setNotice("Демо: отзыв сохранён. Сервис отзывов ещё не подключён.");
+      } else {
+        setNotice(requestError.message || "Не удалось сохранить отзыв.");
+      }
     }
   }
 
@@ -191,9 +216,17 @@ function SessionsPage() {
         </main>
       </div>
       {notice && <div className="page-toast visible" role="status">{notice}</div>}
-      {modal && <SessionModal mode={modal} onAction={action} onClose={() => setModal(null)} />}
+      {modal?.type === "review" && <ReviewModal onClose={() => setModal(null)} onSubmit={(payload) => submitReview(modal.session, payload, modal.isMock)} session={modal.session} />}
+      {modal && modal.type !== "review" && <SessionModal mode={modal} onAction={action} onClose={() => setModal(null)} />}
     </div>
   );
+}
+
+function isLearner(session) {
+  if (session.currentUserRole || session.viewerRole || session.role) {
+    return (session.currentUserRole || session.viewerRole || session.role) === "learner";
+  }
+  return Boolean(session.mentorName);
 }
 
 function SessionActions({ session, onAction, onComplete, onDispute, onReview }) {
@@ -205,7 +238,7 @@ function SessionActions({ session, onAction, onComplete, onDispute, onReview }) 
   }
   if (session.status === "in_progress") return <button onClick={onComplete} type="button">Завершить занятие</button>;
   if (session.status === "completed") {
-    return <><button onClick={onReview} type="button">Оставить отзыв</button><button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button></>;
+    return <>{isLearner(session) && <button onClick={onReview} type="button">Оставить отзыв</button>}<button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button></>;
   }
   return null;
 }
