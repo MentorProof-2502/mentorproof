@@ -1,0 +1,261 @@
+
+"""PostgreSQL repository for private conversations, invitations and messages."""
+
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import and_, func, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models.conversation import Conversation
+from app.models.invitation import ConversationInvitation
+from app.models.message import Message
+from app.models.user import User
+
+
+class PostgresConversationRepository:
+    """Репозиторий приватных диалогов на базе PostgreSQL."""
+
+    async def create_invitation(
+        self,
+        sender_id: UUID,
+        recipient_id: UUID,
+        session: AsyncSession,
+    ) -> ConversationInvitation:
+        invitation = ConversationInvitation(
+            id=uuid4(),
+            sender_id=sender_id,
+            recipient_id=recipient_id,
+            status="pending",
+        )
+        session.add(invitation)
+        await session.flush()
+        return invitation
+
+    async def get_invitation(
+        self,
+        invitation_id: UUID,
+        session: AsyncSession,
+    ) -> ConversationInvitation | None:
+        result = await session.execute(
+            select(ConversationInvitation).where(
+                ConversationInvitation.id == invitation_id
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def list_invitations(
+        self,
+        user_id: UUID,
+        direction: str,
+        session: AsyncSession,
+    ) -> list[ConversationInvitation]:
+        condition = (
+            ConversationInvitation.recipient_id == user_id
+            if direction == "incoming"
+            else ConversationInvitation.sender_id == user_id
+        )
+
+        result = await session.execute(
+            select(ConversationInvitation)
+            .where(condition)
+            .order_by(ConversationInvitation.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+    async def update_invitation_status(
+        self,
+        invitation: ConversationInvitation,
+        status: str,
+        session: AsyncSession,
+    ) -> ConversationInvitation:
+        invitation.status = status
+        invitation.responded_at = datetime.now(UTC)
+        await session.flush()
+        return invitation
+
+    async def get_or_create_conversation(
+        self,
+        first_user_id: UUID,
+        second_user_id: UUID,
+        session: AsyncSession,
+    ) -> Conversation:
+        participant_one_id, participant_two_id = sorted(
+            (first_user_id, second_user_id)
+        )
+
+        statement = (
+            pg_insert(Conversation)
+            .values(
+                id=uuid4(),
+                participant_one_id=participant_one_id,
+                participant_two_id=participant_two_id,
+            )
+            .on_conflict_do_nothing(
+                constraint="uq_conversation_participants"
+            )
+        )
+
+        await session.execute(statement)
+
+        result = await session.execute(
+            select(Conversation).where(
+                and_(
+                    Conversation.participant_one_id == participant_one_id,
+                    Conversation.participant_two_id == participant_two_id,
+                )
+            )
+        )
+        return result.scalar_one()
+
+    async def get_conversation(
+        self,
+        conversation_id: UUID,
+        session: AsyncSession,
+    ) -> Conversation | None:
+        result = await session.execute(
+            select(Conversation)
+            .options(
+                selectinload(Conversation.participant_one).selectinload(
+                    User.profile
+                ),
+                selectinload(Conversation.participant_two).selectinload(
+                    User.profile
+                ),
+            )
+            .where(Conversation.id == conversation_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def list_conversations(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> list[Conversation]:
+        result = await session.execute(
+            select(Conversation)
+            .options(
+                selectinload(Conversation.participant_one).selectinload(
+                    User.profile
+                ),
+                selectinload(Conversation.participant_two).selectinload(
+                    User.profile
+                ),
+            )
+            .where(
+                or_(
+                    Conversation.participant_one_id == user_id,
+                    Conversation.participant_two_id == user_id,
+                )
+            )
+            .order_by(Conversation.updated_at.desc())
+        )
+        return list(result.scalars().all())
+
+    async def get_last_message(
+        self,
+        conversation_id: UUID,
+        session: AsyncSession,
+    ) -> Message | None:
+        result = await session.execute(
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
+    async def create_message(
+        self,
+        conversation_id: UUID,
+        sender_id: UUID,
+        text: str,
+        session: AsyncSession,
+    ) -> Message:
+        message = Message(
+            id=uuid4(),
+            conversation_id=conversation_id,
+            sender_id=sender_id,
+            text=text,
+        )
+        session.add(message)
+
+        conversation = await session.get(Conversation, conversation_id)
+        if conversation is not None:
+            conversation.updated_at = datetime.now(UTC)
+
+        await session.flush()
+        return message
+
+    async def list_messages(
+        self,
+        conversation_id: UUID,
+        limit: int,
+        cursor: UUID | None,
+        session: AsyncSession,
+    ) -> list[Message]:
+        statement = select(Message).where(
+            Message.conversation_id == conversation_id
+        )
+
+        if cursor is not None:
+            cursor_result = await session.execute(
+                select(Message.created_at, Message.id).where(
+                    Message.id == cursor,
+                    Message.conversation_id == conversation_id,
+                )
+            )
+            cursor_data = cursor_result.one_or_none()
+
+            if cursor_data is None:
+                return []
+
+            statement = statement.where(
+                tuple_(Message.created_at, Message.id)
+                < tuple_(cursor_data.created_at, cursor_data.id)
+            )
+
+        statement = (
+            statement.order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(limit + 1)
+        )
+
+        result = await session.execute(statement)
+        return list(result.scalars().all())
+
+    async def count_unread(
+        self,
+        conversation_id: UUID,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> int:
+        result = await session.execute(
+            select(func.count(Message.id)).where(
+                Message.conversation_id == conversation_id,
+                Message.sender_id != user_id,
+                Message.read_at.is_(None),
+            )
+        )
+        return result.scalar_one()
+
+    async def mark_messages_read(
+        self,
+        conversation_id: UUID,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> None:
+        await session.execute(
+            update(Message)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.sender_id != user_id,
+                Message.read_at.is_(None),
+            )
+            .values(read_at=datetime.now(UTC))
+        )
+        await session.flush()
+
+
+conversation_repository = PostgresConversationRepository()

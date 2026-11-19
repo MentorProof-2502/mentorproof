@@ -16,6 +16,7 @@ from app.api.profile import router as profile_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.errors import AppError
+from app.api.conversations import router as conversations_router
 
 
 @asynccontextmanager
@@ -91,3 +92,4 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(categories_router)
+app.include_router(conversations_router)
