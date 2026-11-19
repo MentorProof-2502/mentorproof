@@ -6,5 +6,7 @@ from app.models.hub_post import HubPost
 from app.models.profile import Profile
 from app.models.skill_tag import SkillTag
 from app.models.user import User
-
-__all__ = ["Category", "Comment", "HubPost", "Profile", "SkillTag", "User"]
+from app.models.conversation import Conversation
+from app.models.invitation import ConversationInvitation
+from app.models.message import Message
+__all__ = ["Category", "Comment", "HubPost", "Profile", "SkillTag", "User", "Conversation","ConversationInvitation", "Message",]
