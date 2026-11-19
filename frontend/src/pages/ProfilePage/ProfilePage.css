@@ -46,12 +46,8 @@
 .card-heading h2 { margin: 0; color: var(--profile-ink); font-size: 17px; font-weight: 680; letter-spacing: -.035em; }
 .profile-bio { max-width: 720px; margin: 13px 0 0; color: var(--profile-muted); font-size: 11px; line-height: 1.65; }
 
-.skill-list { display: grid; margin: 13px 0 0; padding: 0; list-style: none; }
-.skill-list li { min-height: 58px; display: grid; grid-template-columns: auto minmax(100px, 1fr) auto; align-items: center; gap: 10px; border-top: 1px solid var(--line-soft); }
-.skill-list li:first-child { border-top: 0; }
-.skill-mark { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 5px; font-size: 10px; font-weight: 850; }
-.tone-1 { color: #426c55; background: #e9f0ec; }.tone-2 { color: #a85e3f; background: #fff1e8; }.tone-3 { color: #5d52b8; background: #eeecff; }.tone-4 { color: #9c7133; background: #f7eddc; }
-.skill-main { display: grid; gap: 3px; }.skill-main strong { font-size: 11px; }.verified-skill { padding: 5px 6px; border-radius: 4px; color: var(--profile-green); background: var(--profile-green-soft); font-size: 8px; font-weight: 750; }
+.skill-list { display: grid; margin: 13px 0 0; }
+.verified-skill { padding: 5px 6px; border-radius: 4px; color: var(--profile-green); background: var(--profile-green-soft); font-size: 8px; font-weight: 750; }
 .rating-value,.no-rating { color: var(--profile-muted); font-size: 9px; }.rating-value b { color: #9e7426; font-size: 13px; }
 
 .reputation-card { display: grid; gap: 7px; padding: 15px; }.reputation-card > strong { font-size: 13px; }.reputation-card small { color: var(--profile-muted); font-size: 9px; line-height: 1.5; }
@@ -65,15 +61,20 @@
 
 @media (max-width: 900px) { .profile-app-body { grid-template-columns: 1fr; }.profile-main { width: min(100% - 40px, 1060px); }.profile-grid { grid-template-columns: 1fr; }.profile-sidebar { grid-template-columns: repeat(3, minmax(0, 1fr)); }.profile-footer { width: min(100% - 40px, 1060px); } }
 @media (max-width: 680px) { .profile-main { width: min(100% - 28px, 1060px); padding-top: 18px; }.profile-hero { grid-template-columns: auto minmax(0, 1fr); padding: 14px; }.profile-avatar { width: 49px; height: 49px; font-size: 15px; }.profile-identity h1 { font-size: 22px; }.public-profile-actions { grid-column: 1 / -1; justify-content: flex-start; }.profile-sidebar { grid-template-columns: 1fr; }.edit-fields { grid-template-columns: 1fr; }.wide-field { grid-column: auto; }.profile-footer { width: min(100% - 28px, 1060px); flex-direction: column; justify-content: center; padding: 14px 0; text-align: center; } }
-@media (max-width: 430px) { .profile-hero { grid-template-columns: 1fr; }.public-profile-actions { justify-content: stretch; }.public-profile-actions button,.edit-profile-button { flex: 1; }.skill-list li { grid-template-columns: auto minmax(0, 1fr); padding: 9px 0; }.verified-skill { grid-column: 2; width: fit-content; } }
+@media (max-width: 430px) { .profile-hero { grid-template-columns: 1fr; }.public-profile-actions { justify-content: stretch; }.public-profile-actions button,.edit-profile-button { flex: 1; } }
 
-.reviews-card { margin-top: 12px; }
+.reviews-card { margin-top: 12px; padding: 17px; }
 .reviews-demo-note { margin: 0 0 10px; color: var(--text-muted); font-size: 10px; }
 .reviews-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .reviews-list li { padding: 12px; border: 1px solid var(--line-soft); border-radius: 6px; background: #fffefa; }
 .review-item__top { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
+.review-item__top a { color: var(--profile-ink); font-weight: 750; text-decoration: none; }
+.review-item__top a:hover { color: var(--profile-accent); text-decoration: underline; }
 .review-item__top time, .review-item__skill { color: var(--text-muted); font-size: 10px; }
 .review-item__skill { margin: 5px 0 0; }
 .review-item__scores { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 9px; color: var(--text-muted); font-size: 10px; }
-.review-item__scores b { color: var(--ink); }
+.review-score { display: inline-block; min-width: 24px; padding: 2px 4px; border-radius: 3px; font-size: 9px; text-align: center; }
+.review-score--low { color: #a33c33; background: #f9e3df; }
+.review-score--medium { color: #816218; background: #f7edcc; }
+.review-score--high { color: #336b43; background: #e1f0e2; }
 .review-item__comment { margin: 10px 0 0; font-size: 11px; line-height: 1.45; }

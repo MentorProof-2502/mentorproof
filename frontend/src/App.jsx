@@ -11,6 +11,7 @@ import AuthPage from "./pages/AuthPage/AuthPage.jsx";
 import MainPage from "./pages/MainPage/MainPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage/NotFoundPage.jsx";
 import ProfilePage from "./pages/ProfilePage/ProfilePage.jsx";
+import PostPage from "./pages/PostPage/PostPage.jsx";
 import SessionsPage from "./pages/SessionsPage/SessionsPage.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 
@@ -55,6 +56,7 @@ function App() {
       <Route path="/" element={<HomeRoute />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/hubs" element={<MainPage />} />
+      <Route path="/posts/:postId" element={<PostPage />} />
       <Route path="/login" element={<AuthRoute mode="login" />} />
       <Route path="/register" element={<AuthRoute mode="register" />} />
       <Route path="/profile" element={<OwnProfileRoute />} />
