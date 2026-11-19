@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   getAccessToken,
@@ -11,6 +12,8 @@ import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getUserReviews } from "../../api/reviewsApi.js";
+import { getUserMetrics } from "../../api/metricsApi.js";
+import { mockMetrics } from "../../mocks/metrics.js";
 import { getMockUserReviews } from "../../mocks/reviews.js";
 import "./ProfilePage.css";
 
@@ -74,6 +77,11 @@ function Rating({ value }) {
   return <span className="rating-value"><b>{value.toFixed(1)}</b> / 5</span>;
 }
 
+function ReviewScore({ label, value }) {
+  const tone = value <= 2 ? "low" : value <= 4 ? "medium" : "high";
+  return <span>{label} <b className={`review-score review-score--${tone}`}>{value}/5</b></span>;
+}
+
 function navigateTo(path) {
   window.location.assign(path);
 }
@@ -129,6 +137,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           const merged = mergeProfileData(EMPTY_PROFILE, data);
           setProfile(merged);
           setViewer({
+            id: merged.id,
             displayName: merged.displayName,
             initials: merged.initials,
           });
@@ -151,6 +160,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           setProfile(mergeProfileData(EMPTY_PROFILE, data));
           if (meData?.displayName) {
             setViewer({
+              id: meData.id,
               displayName: meData.displayName,
               initials: getInitials(meData.displayName),
             });
@@ -194,6 +204,23 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
         if (!isCancelled && error?.status === 404) {
           setUsesMockReviews(true);
           setReviews(getMockUserReviews());
+        }
+      });
+
+    return () => { isCancelled = true; };
+  }, [isOwnProfile, profile?.id]);
+
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) return undefined;
+    let isCancelled = false;
+
+    getUserMetrics(profile.id)
+      .then((metrics) => {
+        if (!isCancelled) setProfile((current) => mergeProfileData(current, metrics));
+      })
+      .catch((error) => {
+        if (!isCancelled && error?.status === 404) {
+          setProfile((current) => mergeProfileData(current, mockMetrics));
         }
       });
 
@@ -261,6 +288,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }
 
   const headerUser = isOwnProfile && profile ? profile : viewer;
+  const isViewingOwnProfile = isOwnProfile || Boolean(profile?.id && viewer?.id === profile.id);
   const hasAuthenticatedViewer = Boolean(getAccessToken());
 
   return (
@@ -325,34 +353,34 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   <span>{profile.location || "Город не указан"}</span>
                 </div>
               </div>
-              {isOwnProfile ? (
-                <div className="public-profile-actions">
-                  <button
-                    className="edit-profile-button"
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    <span aria-hidden="true">✎</span> Редактировать профиль
-                  </button>
-                  <button className="edit-profile-button" type="button" onClick={handleLogout}>
-                    Выйти
-                  </button>
-                </div>
+              {isViewingOwnProfile ? (
+                isOwnProfile ? (
+                  <div className="public-profile-actions">
+                    <button
+                      className="edit-profile-button"
+                      type="button"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      <span aria-hidden="true">✎</span> Редактировать профиль
+                    </button>
+                    <button className="edit-profile-button" type="button" onClick={handleLogout}>
+                      Выйти
+                    </button>
+                  </div>
+                ) : (
+                  <a className="edit-profile-button" href="/profile">Перейти в мой профиль</a>
+                )
               ) : (
                 <div className="public-profile-actions">
                   <button
                     type="button"
-                    onClick={() =>
-                      setNotice("Создание занятия будет подключено отдельной задачей.")
-                    }
+                    onClick={() => setNotice("Создание занятия будет подключено отдельной задачей.")}
                   >
                     Предложить занятие
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setNotice("Личные сообщения будут подключены отдельной задачей.")
-                    }
+                    onClick={() => setNotice("Личные сообщения будут подключены отдельной задачей.")}
                   >
                     Написать
                   </button>
@@ -453,6 +481,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                           <div className="skill-main">
                             <strong>{skill.name}</strong>
                             <Rating value={skill.averageScore} />
+                            {(skill.completedSessionsCount !== undefined || skill.reviewsCount !== undefined) && <small className="skill-stats">{skill.completedSessionsCount || 0} занятий · {skill.uniqueLearnersCount || 0} учеников · {skill.reviewsCount || 0} отзывов</small>}
                           </div>
                           {skill.isExpertVerified && (
                             <span className="verified-skill">Подтверждено экспертом</span>
@@ -467,7 +496,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 
                 <section className="profile-card reviews-card" aria-labelledby="reviews-title">
                   <div className="card-heading">
-                    <p>ОТЗЫВЫ УЧЕНИКОВ</p>
+                    <p>ПОДТВЕРЖДЁННАЯ ПРАКТИКА</p>
                     <h2 id="reviews-title">Отзывы после занятий</h2>
                   </div>
                   {usesMockReviews && <p className="reviews-demo-note">Показаны демо-отзывы: сервис отзывов ещё не подключён.</p>}
@@ -475,9 +504,20 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <ul className="reviews-list">
                       {reviews.map((review) => (
                         <li key={review.id}>
-                          <div className="review-item__top"><strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong><time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time></div>
+                          <div className="review-item__top">
+                            {review.learner?.id || review.learnerId ? (
+                              <Link to={`/users/${review.learner?.id || review.learnerId}`}>{review.learner?.displayName || review.learnerName || "Ученик"}</Link>
+                            ) : (
+                              <strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong>
+                            )}
+                            <time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time>
+                          </div>
                           <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
-                          <div className="review-item__scores"><span>Знания <b>{review.knowledgeScore}/5</b></span><span>Коммуникация <b>{review.communicationScore}/5</b></span><span>Результат <b>{review.outcomeScore}/5</b></span></div>
+                          <div className="review-item__scores">
+                            <ReviewScore label="Знания" value={review.knowledgeScore} />
+                            <ReviewScore label="Коммуникация" value={review.communicationScore} />
+                            <ReviewScore label="Результат" value={review.outcomeScore} />
+                          </div>
                           {review.comment && <p className="review-item__comment">{review.comment}</p>}
                         </li>
                       ))}

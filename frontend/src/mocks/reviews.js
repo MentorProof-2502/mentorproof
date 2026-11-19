@@ -3,6 +3,7 @@ const mockReviews = [
     id: "review-ux-1",
     sessionId: "session-ux-proposed",
     mentorId: "demo-user",
+    learnerId: "user-maria",
     learnerName: "Мария Орехова",
     skillName: "UX-исследования",
     sessionEndedAt: "2026-11-17T17:30:00+03:00",
