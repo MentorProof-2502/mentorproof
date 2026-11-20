@@ -88,7 +88,7 @@ function PostPage() {
   return (
     <div className="post-page">
       <SiteHeader user={user} />
-      <div className="post-page__layout">
+      <div className={`post-page__layout${auth?.isAuthenticated ? "" : " post-page__layout--guest"}`}>
         {auth?.isAuthenticated && <WorkspaceSidebar activeItem="" />}
         <main className="post-page__main">
           <Link className="post-page__back" to="/hubs">← Все хабы</Link>

@@ -8,7 +8,7 @@ COMPOSE_CMD = $(COMPOSE)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps seed shell-backend shell-db clean
+.PHONY: help env config up down restart ps logs logs-backend logs-frontend logs-db build deps migrate seed reset-db shell-backend shell-db clean
 
 help: ## Показать список команд
 	@echo "MentorProof — локальная разработка"
@@ -23,7 +23,9 @@ help: ## Показать список команд
 	@echo "  make logs-db         логи PostgreSQL"
 	@echo "  make build           пересобрать образы"
 	@echo "  make deps            обновить node_modules после изменения package-lock.json"
-	@echo "  make seed            заполнить БД демонстрационными данными"
+	@echo "  make migrate         применить миграции Alembic"
+	@echo "  make seed            применить миграции и заполнить БД демо-данными"
+	@echo "  make reset-db        удалить только локальную БД и создать её заново"
 	@echo "  make config          проверить compose-конфиг"
 	@echo "  make shell-backend   shell внутри backend"
 	@echo "  make shell-db        shell внутри PostgreSQL"
@@ -65,8 +67,18 @@ build: env ## Пересобрать образы
 deps: env ## Обновить node_modules после изменения package-lock.json
 	$(COMPOSE_CMD) run --rm --no-deps frontend npm ci --no-audit --no-fund
 
-seed: env ## Заполнить БД демонстрационными данными
+migrate: env ## Применить миграции Alembic
+	$(COMPOSE_CMD) exec backend alembic upgrade head
+
+seed: migrate ## Применить миграции и заполнить БД демонстрационными данными
 	$(COMPOSE_CMD) exec backend python scripts/seed_data.py
+
+reset-db: env ## Удалить только локальную БД и создать её заново
+	$(COMPOSE_CMD) stop backend db
+	$(COMPOSE_CMD) rm -f db
+	docker volume rm mentorproof_pg_data
+	$(COMPOSE_CMD) up -d --wait db backend
+	$(MAKE) migrate
 
 shell-backend: env ## Shell внутри backend
 	$(COMPOSE_CMD) exec backend sh

@@ -52,6 +52,7 @@ describe("PostPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Публикация из базы" })).toBeInTheDocument();
     expect(screen.getByText("Комментарий из базы")).toBeInTheDocument();
+    expect(screen.getByText("Публикация из базы").closest(".post-page__layout")).toHaveClass("post-page__layout--guest");
     expect(screen.queryByText("Обсуждение не найдено")).not.toBeInTheDocument();
   });
 });
