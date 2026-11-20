@@ -28,7 +28,7 @@ def post_api(client):
     payload = {
         "categoryId": str(category.id),
         "skillId": str(skill.id),
-        "title": "Python",
+        "title": "Асинхронность",
         "content": "Вопрос о проектах",
     }
     return client, headers, payload, author, other_category
@@ -90,6 +90,7 @@ def test_list_filters_and_pagination(post_api):
         ({"authorId": str(author.id)}, [second, first]),
         ({"authorId": str(uuid4())}, []),
         ({"search": "PYTHON"}, [first]),
+        ({"search": "участник"}, [second, first]),
     ]:
         response = client.get("/api/v1/posts", params=params)
         assert response.status_code == 200

@@ -25,7 +25,7 @@ describe("ReviewModal", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       knowledgeScore: 5,
       communicationScore: 4,
-      outcomeScore: 5,
+      effectivenessScore: 5,
       comment: "Было полезно",
     });
   });

@@ -67,7 +67,7 @@ function CreatePostModal({ onClose, onCreated }) {
 
     const timer = setTimeout(async () => {
       try {
-        const data = await getSkills(skillQuery);
+        const data = await getSkills({ query: skillQuery, categoryId });
 
         if (!cancelled) {
           setSkills(data?.items || []);
@@ -84,7 +84,7 @@ function CreatePostModal({ onClose, onCreated }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [skillQuery, skillId]);
+  }, [categoryId, skillQuery, skillId]);
 
   // Выбор навыка из списка
   function handleSkillSelect(skill) {
@@ -198,7 +198,13 @@ function CreatePostModal({ onClose, onCreated }) {
             Хаб
             <select
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setSkillId("");
+                setSkillQuery("");
+                setSkills([]);
+                setError("");
+              }}
               disabled={loading}
             >
               <option value="">
