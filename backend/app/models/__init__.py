@@ -9,6 +9,9 @@ from app.models.user import User
 from app.models.conversation import Conversation
 from app.models.invitation import ConversationInvitation
 from app.models.message import Message
+from app.models.review import Review
+from app.models.review_score import ReviewScore
+from app.models.session import Session
 
 __all__ = [
     "Category",
@@ -20,4 +23,7 @@ __all__ = [
     "Conversation",
     "ConversationInvitation",
     "Message",
+    "Review",
+    "ReviewScore",
+    "Session",
 ]
