@@ -87,4 +87,29 @@ describe("CreatePostModal", () => {
 
     expect(await screen.findByText("Выберите навык из списка")).toBeInTheDocument();
   });
+
+  it("сбрасывает выбранный навык при смене хаба", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).endsWith("/categories")) {
+        return jsonResponse([
+          { id: "cat-1", name: "Программирование" },
+          { id: "cat-2", name: "Математика" },
+        ]);
+      }
+      if (String(url).includes("/skills")) {
+        return jsonResponse({ items: [{ id: "skill-1", name: "React" }] });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<CreatePostModal onClose={vi.fn()} />);
+    await screen.findByRole("option", { name: "Программирование" });
+    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-1" } });
+    fireEvent.change(screen.getByLabelText("Навык"), { target: { value: "React" } });
+    fireEvent.click(await screen.findByRole("button", { name: "React" }));
+    expect(screen.getByLabelText("Навык")).toHaveValue("React");
+
+    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-2" } });
+    expect(screen.getByLabelText("Навык")).toHaveValue("");
+  });
 });

@@ -37,12 +37,12 @@ export function getPosts({
   return apiRequest(`/posts?${params}`, { skipAuth: true });
 }
 
-// Получить одну конкретную публикацию
+// Получить публикацию по ID
 export function getPost(postId) {
   return apiRequest(`/posts/${postId}`, { skipAuth: true });
 }
 
-// Создать публикацию
+// Создать новую публикацию
 export function createPost(post) {
   return apiRequest("/posts", {
     method: "POST",

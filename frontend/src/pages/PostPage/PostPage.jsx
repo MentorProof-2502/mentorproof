@@ -677,7 +677,6 @@ function PostPage() {
           </button>
         </div>
       )}
-
     </div>
   );
 }
