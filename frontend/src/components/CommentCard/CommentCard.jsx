@@ -77,6 +77,7 @@ function CommentCard({
               }`}
               onClick={onToggleReaction}
               disabled={disabled}
+              aria-label={`Полезно ${comment.reactionsCount ?? comment.reactions ?? 0}`}
               aria-pressed={Boolean(comment.isReacted)}
             >
               <Icon name="spark" size={14} />

@@ -48,7 +48,6 @@ function MessagesPage() {
 
   const [messageText, setMessageText] = useState("");
 
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
   const [error, setError] = useState("");
@@ -78,23 +77,21 @@ function MessagesPage() {
       setError(
         err.message || "Не удалось загрузить диалоги."
       );
-    } finally {
-      setLoading(false);
     }
   }, [conversationId]);
 
 
   useEffect(() => {
-    loadConversations();
+    const timer = window.setTimeout(() => {
+      void loadConversations();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadConversations]);
 
 
   // Загружаем сообщения выбранного диалога
   useEffect(() => {
-    if (!conversationId) {
-      setMessages([]);
-      return;
-    }
+    if (!conversationId) return undefined;
 
     let cancelled = false;
 
