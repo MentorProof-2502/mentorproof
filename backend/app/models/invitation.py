@@ -1,15 +1,17 @@
-
-from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func
+from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
-class ConversationInvitation(Base):
+class ConversationInvitation(TimestampMixin, Base):
     """Приглашение пользователя в личный диалог."""
 
     __tablename__ = "conversation_invitations"
@@ -52,27 +54,12 @@ class ConversationInvitation(Base):
         server_default="pending",
     )
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        server_default=func.now(),
-    )
-
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
-        server_default=func.now(),
-    )
-
-    sender = relationship(
+    sender: Mapped["User"] = relationship(
         "User",
         foreign_keys=[sender_id],
     )
 
-    recipient = relationship(
+    recipient: Mapped["User"] = relationship(
         "User",
         foreign_keys=[recipient_id],
     )

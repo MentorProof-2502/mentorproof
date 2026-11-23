@@ -1,11 +1,16 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.message import Message
+    from app.models.user import User
 
 
 class Conversation(Base):
@@ -40,14 +45,19 @@ class Conversation(Base):
         server_default=func.now(),
     )
 
-    user1 = relationship(
+    user1: Mapped["User"] = relationship(
         "User",
         foreign_keys=[user1_id],
     )
 
-    user2 = relationship(
+    user2: Mapped["User"] = relationship(
         "User",
         foreign_keys=[user2_id],
+    )
+
+    messages: Mapped[list["Message"]] = relationship(
+        "Message",
+        back_populates="conversation",
     )
 
     __table_args__ = (

@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint
 
 from app.models import Conversation, ConversationInvitation, Message
 
@@ -17,26 +17,30 @@ def test_conversation_columns():
 def test_invitation_columns():
     columns = set(ConversationInvitation.__table__.columns.keys())
     assert columns == {
-        "id", "sender_id", "recipient_id",
-        "status", "created_at", "updated_at",
+        "id",
+        "sender_id",
+        "recipient_id",
+        "status",
+        "created_at",
+        "updated_at",
     }
 
 
 def test_message_columns():
     columns = set(Message.__table__.columns.keys())
     assert columns == {
-        "id", "conversation_id", "sender_id",
-        "content", "read_at", "created_at",
+        "id",
+        "conversation_id",
+        "sender_id",
+        "content",
+        "read_at",
+        "created_at",
     }
 
 
 def test_conversation_unique_pair_index():
     indexes = Conversation.__table__.indexes
-    assert any(
-        index.name == "uq_conversations_user_pair"
-        and index.unique
-        for index in indexes
-    )
+    assert any(index.name == "uq_conversations_user_pair" and index.unique for index in indexes)
 
 
 def test_private_messaging_checks():
