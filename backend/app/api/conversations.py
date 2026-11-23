@@ -1,4 +1,3 @@
-
 """API endpoints for private conversations."""
 
 from typing import Literal
@@ -13,8 +12,10 @@ from app.repositories.user_repository import UserRecord
 from app.schemas.conversation import (
     ConversationListResponse,
     ConversationResponse,
+    InvitationAcceptedResponse,
     InvitationCreate,
     InvitationResponse,
+    MarkAsReadResponse,
     MessageCreate,
     MessageListResponse,
     MessageResponse,
@@ -60,7 +61,10 @@ async def read_invitations(
     )
 
 
-@router.post("/invitations/{invitation_id}/accept")
+@router.post(
+    "/invitations/{invitation_id}/accept",
+    response_model=InvitationAcceptedResponse,
+)
 async def accept_invitation(
     invitation_id: UUID,
     current_user: UserRecord = Depends(get_current_user),
@@ -158,7 +162,10 @@ async def send_message(
     )
 
 
-@router.post("/{conversation_id}/read")
+@router.post(
+    "/{conversation_id}/read",
+    response_model=MarkAsReadResponse,
+)
 async def mark_as_read(
     conversation_id: UUID,
     current_user: UserRecord = Depends(get_current_user),

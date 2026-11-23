@@ -25,6 +25,18 @@ class InvitationResponse(BaseModel):
     respondedAt: datetime | None = None
 
 
+class InvitationAcceptedResponse(InvitationResponse):
+    """Ответ на принятие приглашения."""
+
+    conversationId: UUID
+
+
+class MarkAsReadResponse(BaseModel):
+    """Результат отметки сообщений прочитанными."""
+
+    success: bool
+
+
 class MessageCreate(BaseModel):
     """Запрос на отправку сообщения."""
 

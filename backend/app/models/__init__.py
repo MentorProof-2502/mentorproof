@@ -1,4 +1,3 @@
-
 """Database models for MentorProof."""
 
 from app.models.category import Category

@@ -1,11 +1,9 @@
-
 """Business logic for private conversations and invitations."""
 
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError
 from app.models.conversation import Conversation
@@ -91,57 +89,38 @@ async def create_invitation(
             message="Нельзя отправить приглашение самому себе",
         )
 
-    result = await session.execute(
-        select(User)
-        .options(selectinload(User.profile))
-        .where(User.id == data.recipientId)
+    recipient = await conversation_repository.get_active_user(
+        data.recipientId,
+        session,
     )
-    recipient = result.scalar_one_or_none()
 
-    if recipient is None or recipient.status != "active":
+    if recipient is None:
         raise AppError(
             status_code=404,
             code="RECIPIENT_NOT_FOUND",
             message="Получатель не найден",
         )
 
-    participant_one_id, participant_two_id = sorted(
-        (user.id, data.recipientId)
+    existing_conversation = await conversation_repository.get_existing_conversation(
+        user.id,
+        data.recipientId,
+        session,
     )
 
-    existing_conversation = await session.execute(
-        select(Conversation).where(
-            and_(
-                Conversation.participant_one_id == participant_one_id,
-                Conversation.participant_two_id == participant_two_id,
-            )
-        )
-    )
-
-    if existing_conversation.scalar_one_or_none() is not None:
+    if existing_conversation is not None:
         raise AppError(
             status_code=409,
             code="CONVERSATION_ALREADY_EXISTS",
             message="Диалог с этим пользователем уже существует",
         )
 
-    pending_result = await session.execute(
-        select(ConversationInvitation).where(
-            ConversationInvitation.status == "pending",
-            or_(
-                and_(
-                    ConversationInvitation.sender_id == user.id,
-                    ConversationInvitation.recipient_id == data.recipientId,
-                ),
-                and_(
-                    ConversationInvitation.sender_id == data.recipientId,
-                    ConversationInvitation.recipient_id == user.id,
-                ),
-            ),
-        )
+    pending_invitation = await conversation_repository.get_pending_invitation(
+        user.id,
+        data.recipientId,
+        session,
     )
 
-    if pending_result.scalar_one_or_none() is not None:
+    if pending_invitation is not None:
         raise AppError(
             status_code=409,
             code="INVITATION_ALREADY_PENDING",
@@ -154,7 +133,28 @@ async def create_invitation(
         session,
     )
 
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+
+        constraint_name = getattr(exc.orig, "constraint_name", None)
+        if constraint_name is None:
+            constraint_name = getattr(
+                getattr(exc.orig, "__cause__", None),
+                "constraint_name",
+                None,
+            )
+
+        if constraint_name == "uq_pending_invitation_user_pair":
+            raise AppError(
+                status_code=409,
+                code="INVITATION_ALREADY_PENDING",
+                message="Между пользователями уже есть ожидающее приглашение",
+            ) from exc
+
+        raise
+
     return _invitation_data(invitation)
 
 
@@ -290,6 +290,14 @@ async def list_conversations(
         session,
     )
 
+    conversation_ids = [conversation.id for conversation in conversations]
+
+    last_messages, unread_counts = await conversation_repository.get_conversation_summaries(
+        conversation_ids,
+        user.id,
+        session,
+    )
+
     items = []
 
     for conversation in conversations:
@@ -299,27 +307,14 @@ async def list_conversations(
             else conversation.participant_one
         )
 
-        last_message = await conversation_repository.get_last_message(
-            conversation.id,
-            session,
-        )
-
-        unread_count = await conversation_repository.count_unread(
-            conversation.id,
-            user.id,
-            session,
-        )
+        last_message = last_messages.get(conversation.id)
 
         items.append(
             {
                 "id": conversation.id,
                 "participant": _participant_data(other_user),
-                "lastMessage": (
-                    _message_data(last_message)
-                    if last_message is not None
-                    else None
-                ),
-                "unreadCount": unread_count,
+                "lastMessage": (_message_data(last_message) if last_message is not None else None),
+                "unreadCount": unread_counts.get(conversation.id, 0),
                 "createdAt": conversation.created_at,
             }
         )
@@ -360,11 +355,7 @@ async def get_conversation(
     return {
         "id": conversation.id,
         "participant": _participant_data(other_user),
-        "lastMessage": (
-            _message_data(last_message)
-            if last_message is not None
-            else None
-        ),
+        "lastMessage": (_message_data(last_message) if last_message is not None else None),
         "unreadCount": unread_count,
         "createdAt": conversation.created_at,
     }
@@ -388,14 +379,17 @@ async def list_messages(
         session,
     )
 
+    if messages is None:
+        raise AppError(
+            status_code=404,
+            code="MESSAGE_CURSOR_NOT_FOUND",
+            message="Сообщение для указанного курсора не найдено в этом диалоге",
+        )
+
     has_more = len(messages) > limit
     page_messages = messages[:limit]
 
-    next_cursor = (
-        str(page_messages[-1].id)
-        if has_more and page_messages
-        else None
-    )
+    next_cursor = str(page_messages[-1].id) if has_more and page_messages else None
 
     return {
         "items": [_message_data(message) for message in page_messages],
@@ -416,14 +410,7 @@ async def create_message(
 
     await _require_conversation(conversation_id, user.id, session)
 
-    message_text = data.text.strip()
-
-    if not message_text:
-        raise AppError(
-            status_code=400,
-            code="EMPTY_MESSAGE",
-            message="Сообщение не может быть пустым",
-        )
+    message_text = data.text
 
     message = await conversation_repository.create_message(
         conversation_id,

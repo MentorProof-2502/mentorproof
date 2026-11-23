@@ -1,9 +1,8 @@
-
 from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Text, DateTime
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +22,12 @@ class Message(TimestampMixin, Base):
         CheckConstraint(
             "length(trim(text)) > 0",
             name="ck_message_not_empty",
+        ),
+        Index(
+            "ix_messages_conversation_created_id",
+            "conversation_id",
+            "created_at",
+            "id",
         ),
     )
 

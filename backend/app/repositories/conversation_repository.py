@@ -1,4 +1,3 @@
-
 """PostgreSQL repository for private conversations, invitations and messages."""
 
 from datetime import UTC, datetime
@@ -17,6 +16,61 @@ from app.models.user import User
 
 class PostgresConversationRepository:
     """Репозиторий приватных диалогов на базе PostgreSQL."""
+
+    async def get_active_user(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> User | None:
+        result = await session.execute(
+            select(User)
+            .options(selectinload(User.profile))
+            .where(
+                User.id == user_id,
+                User.status == "active",
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def get_existing_conversation(
+        self,
+        first_user_id: UUID,
+        second_user_id: UUID,
+        session: AsyncSession,
+    ) -> Conversation | None:
+        participant_one_id, participant_two_id = sorted((first_user_id, second_user_id))
+        result = await session.execute(
+            select(Conversation).where(
+                and_(
+                    Conversation.participant_one_id == participant_one_id,
+                    Conversation.participant_two_id == participant_two_id,
+                )
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def get_pending_invitation(
+        self,
+        first_user_id: UUID,
+        second_user_id: UUID,
+        session: AsyncSession,
+    ) -> ConversationInvitation | None:
+        result = await session.execute(
+            select(ConversationInvitation).where(
+                ConversationInvitation.status == "pending",
+                or_(
+                    and_(
+                        ConversationInvitation.sender_id == first_user_id,
+                        ConversationInvitation.recipient_id == second_user_id,
+                    ),
+                    and_(
+                        ConversationInvitation.sender_id == second_user_id,
+                        ConversationInvitation.recipient_id == first_user_id,
+                    ),
+                ),
+            )
+        )
+        return result.scalar_one_or_none()
 
     async def create_invitation(
         self,
@@ -40,9 +94,7 @@ class PostgresConversationRepository:
         session: AsyncSession,
     ) -> ConversationInvitation | None:
         result = await session.execute(
-            select(ConversationInvitation).where(
-                ConversationInvitation.id == invitation_id
-            )
+            select(ConversationInvitation).where(ConversationInvitation.id == invitation_id)
         )
         return result.scalar_one_or_none()
 
@@ -82,9 +134,7 @@ class PostgresConversationRepository:
         second_user_id: UUID,
         session: AsyncSession,
     ) -> Conversation:
-        participant_one_id, participant_two_id = sorted(
-            (first_user_id, second_user_id)
-        )
+        participant_one_id, participant_two_id = sorted((first_user_id, second_user_id))
 
         statement = (
             pg_insert(Conversation)
@@ -93,9 +143,7 @@ class PostgresConversationRepository:
                 participant_one_id=participant_one_id,
                 participant_two_id=participant_two_id,
             )
-            .on_conflict_do_nothing(
-                constraint="uq_conversation_participants"
-            )
+            .on_conflict_do_nothing(constraint="uq_conversation_participants")
         )
 
         await session.execute(statement)
@@ -118,12 +166,8 @@ class PostgresConversationRepository:
         result = await session.execute(
             select(Conversation)
             .options(
-                selectinload(Conversation.participant_one).selectinload(
-                    User.profile
-                ),
-                selectinload(Conversation.participant_two).selectinload(
-                    User.profile
-                ),
+                selectinload(Conversation.participant_one).selectinload(User.profile),
+                selectinload(Conversation.participant_two).selectinload(User.profile),
             )
             .where(Conversation.id == conversation_id)
         )
@@ -137,12 +181,8 @@ class PostgresConversationRepository:
         result = await session.execute(
             select(Conversation)
             .options(
-                selectinload(Conversation.participant_one).selectinload(
-                    User.profile
-                ),
-                selectinload(Conversation.participant_two).selectinload(
-                    User.profile
-                ),
+                selectinload(Conversation.participant_one).selectinload(User.profile),
+                selectinload(Conversation.participant_two).selectinload(User.profile),
             )
             .where(
                 or_(
@@ -153,6 +193,56 @@ class PostgresConversationRepository:
             .order_by(Conversation.updated_at.desc())
         )
         return list(result.scalars().all())
+
+    async def get_conversation_summaries(
+        self,
+        conversation_ids: list[UUID],
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> tuple[dict[UUID, Message], dict[UUID, int]]:
+        """Get last messages and unread counts for multiple conversations."""
+
+        if not conversation_ids:
+            return {}, {}
+
+        ranked_messages = (
+            select(
+                Message.id,
+                Message.conversation_id,
+                func.row_number()
+                .over(
+                    partition_by=Message.conversation_id,
+                    order_by=(Message.created_at.desc(), Message.id.desc()),
+                )
+                .label("row_num"),
+            )
+            .where(Message.conversation_id.in_(conversation_ids))
+            .subquery()
+        )
+
+        last_messages_result = await session.execute(
+            select(Message)
+            .join(ranked_messages, Message.id == ranked_messages.c.id)
+            .where(ranked_messages.c.row_num == 1)
+        )
+
+        last_messages = {
+            message.conversation_id: message for message in last_messages_result.scalars().all()
+        }
+
+        unread_result = await session.execute(
+            select(Message.conversation_id, func.count(Message.id))
+            .where(
+                Message.conversation_id.in_(conversation_ids),
+                Message.sender_id != user_id,
+                Message.read_at.is_(None),
+            )
+            .group_by(Message.conversation_id)
+        )
+
+        unread_counts = {conversation_id: count for conversation_id, count in unread_result.all()}
+
+        return last_messages, unread_counts
 
     async def get_last_message(
         self,
@@ -195,10 +285,8 @@ class PostgresConversationRepository:
         limit: int,
         cursor: UUID | None,
         session: AsyncSession,
-    ) -> list[Message]:
-        statement = select(Message).where(
-            Message.conversation_id == conversation_id
-        )
+    ) -> list[Message] | None:
+        statement = select(Message).where(Message.conversation_id == conversation_id)
 
         if cursor is not None:
             cursor_result = await session.execute(
@@ -210,16 +298,15 @@ class PostgresConversationRepository:
             cursor_data = cursor_result.one_or_none()
 
             if cursor_data is None:
-                return []
+                return None
 
             statement = statement.where(
                 tuple_(Message.created_at, Message.id)
                 < tuple_(cursor_data.created_at, cursor_data.id)
             )
 
-        statement = (
-            statement.order_by(Message.created_at.desc(), Message.id.desc())
-            .limit(limit + 1)
+        statement = statement.order_by(Message.created_at.desc(), Message.id.desc()).limit(
+            limit + 1
         )
 
         result = await session.execute(statement)
