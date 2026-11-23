@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getCategories, getPosts, getSkills } from "../../api/postsApi.js";
 import CategoryTabs from "../../components/CategoryTabs/CategoryTabs.jsx";
 import CreatePostModal from "../../components/CreatePostModal.jsx";
@@ -59,10 +59,11 @@ function toPostCard(post, categoryNames, skillNames, index) {
 
 function MainPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const auth = useAuth();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
-  const [activeSkill, setActiveSkill] = useState("all");
+  const [activeSkill, setActiveSkill] = useState(() => searchParams.get("skillId") || "all");
   const [categories, setCategories] = useState([ALL_CATEGORY]);
   const [skills, setSkills] = useState([ALL_SKILL]);
   const [rawPosts, setRawPosts] = useState([]);

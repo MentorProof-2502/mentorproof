@@ -13,6 +13,7 @@ import NotFoundPage from "./pages/NotFoundPage/NotFoundPage.jsx";
 import ProfilePage from "./pages/ProfilePage/ProfilePage.jsx";
 import PostPage from "./pages/PostPage/PostPage.jsx";
 import SessionsPage from "./pages/SessionsPage/SessionsPage.jsx";
+import SkillTreePage from "./pages/SkillTreePage/SkillTreePage.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 
 function HomeRoute() {
@@ -44,6 +45,11 @@ function SessionsRoute() {
   return <ProtectedRoute navigate={navigate}><SessionsPage /></ProtectedRoute>;
 }
 
+function SkillsRoute() {
+  const navigate = useNavigate();
+  return <ProtectedRoute navigate={navigate}><SkillTreePage /></ProtectedRoute>;
+}
+
 function PublicProfileRoute() {
   const navigate = useNavigate();
   const { userId } = useParams();
@@ -61,6 +67,7 @@ function App() {
       <Route path="/register" element={<AuthRoute mode="register" />} />
       <Route path="/profile" element={<OwnProfileRoute />} />
       <Route path="/sessions" element={<SessionsRoute />} />
+      <Route path="/skills" element={<SkillsRoute />} />
       <Route path="/users/:userId" element={<PublicProfileRoute />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
