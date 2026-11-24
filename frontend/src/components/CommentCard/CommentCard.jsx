@@ -79,11 +79,7 @@ function CommentCard({
               disabled={disabled}
               aria-pressed={Boolean(comment.isReacted)}
             >
-              <Icon name="spark" size={14} />
-              Полезно
-              <span>
-                {comment.reactionsCount ?? comment.reactions ?? 0}
-              </span>
+              <Icon name="spark" size={14} /> Полезно <span>{comment.reactionsCount ?? comment.reactions ?? 0}</span>
             </button>
 
             <button
