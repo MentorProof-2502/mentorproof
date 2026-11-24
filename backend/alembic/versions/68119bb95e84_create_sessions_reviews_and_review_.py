@@ -1,7 +1,7 @@
 """create sessions reviews and review scores
 
 Revision ID: 68119bb95e84
-Revises: 6d0ae85c5ffc
+Revises: 7e1b94f2a8c1
 Create Date: 2026-11-23 13:58:45.053423
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "68119bb95e84"
-down_revision: Union[str, Sequence[str], None] = "6d0ae85c5ffc"
+down_revision: Union[str, Sequence[str], None] = "7e1b94f2a8c1"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
