@@ -38,13 +38,11 @@ class PostgresConversationRepository:
         second_user_id: UUID,
         session: AsyncSession,
     ) -> Conversation | None:
-        participant_one_id, participant_two_id = sorted((first_user_id, second_user_id))
+        user1_id, user2_id = sorted((first_user_id, second_user_id))
         result = await session.execute(
             select(Conversation).where(
-                and_(
-                    Conversation.participant_one_id == participant_one_id,
-                    Conversation.participant_two_id == participant_two_id,
-                )
+                func.least(Conversation.user1_id, Conversation.user2_id) == user1_id,
+                func.greatest(Conversation.user1_id, Conversation.user2_id) == user2_id,
             )
         )
         return result.scalar_one_or_none()
@@ -124,7 +122,7 @@ class PostgresConversationRepository:
         session: AsyncSession,
     ) -> ConversationInvitation:
         invitation.status = status
-        invitation.responded_at = datetime.now(UTC)
+        invitation.updated_at = datetime.now(UTC)
         await session.flush()
         return invitation
 
@@ -134,26 +132,29 @@ class PostgresConversationRepository:
         second_user_id: UUID,
         session: AsyncSession,
     ) -> Conversation:
-        participant_one_id, participant_two_id = sorted((first_user_id, second_user_id))
+        user1_id, user2_id = sorted((first_user_id, second_user_id))
 
         statement = (
             pg_insert(Conversation)
             .values(
                 id=uuid4(),
-                participant_one_id=participant_one_id,
-                participant_two_id=participant_two_id,
+                user1_id=user1_id,
+                user2_id=user2_id,
             )
-            .on_conflict_do_nothing(constraint="uq_conversation_participants")
+            .on_conflict_do_nothing(
+                index_elements=[
+                    func.least(Conversation.user1_id, Conversation.user2_id),
+                    func.greatest(Conversation.user1_id, Conversation.user2_id),
+                ]
+            )
         )
 
         await session.execute(statement)
 
         result = await session.execute(
             select(Conversation).where(
-                and_(
-                    Conversation.participant_one_id == participant_one_id,
-                    Conversation.participant_two_id == participant_two_id,
-                )
+                func.least(Conversation.user1_id, Conversation.user2_id) == user1_id,
+                func.greatest(Conversation.user1_id, Conversation.user2_id) == user2_id,
             )
         )
         return result.scalar_one()
@@ -166,8 +167,8 @@ class PostgresConversationRepository:
         result = await session.execute(
             select(Conversation)
             .options(
-                selectinload(Conversation.participant_one).selectinload(User.profile),
-                selectinload(Conversation.participant_two).selectinload(User.profile),
+                selectinload(Conversation.user1).selectinload(User.profile),
+                selectinload(Conversation.user2).selectinload(User.profile),
             )
             .where(Conversation.id == conversation_id)
         )
@@ -181,16 +182,16 @@ class PostgresConversationRepository:
         result = await session.execute(
             select(Conversation)
             .options(
-                selectinload(Conversation.participant_one).selectinload(User.profile),
-                selectinload(Conversation.participant_two).selectinload(User.profile),
+                selectinload(Conversation.user1).selectinload(User.profile),
+                selectinload(Conversation.user2).selectinload(User.profile),
             )
             .where(
                 or_(
-                    Conversation.participant_one_id == user_id,
-                    Conversation.participant_two_id == user_id,
+                    Conversation.user1_id == user_id,
+                    Conversation.user2_id == user_id,
                 )
             )
-            .order_by(Conversation.updated_at.desc())
+            .order_by(Conversation.created_at.desc())
         )
         return list(result.scalars().all())
 
@@ -268,14 +269,9 @@ class PostgresConversationRepository:
             id=uuid4(),
             conversation_id=conversation_id,
             sender_id=sender_id,
-            text=text,
+            content=text,
         )
         session.add(message)
-
-        conversation = await session.get(Conversation, conversation_id)
-        if conversation is not None:
-            conversation.updated_at = datetime.now(UTC)
-
         await session.flush()
         return message
 

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   getAccessToken,
@@ -7,7 +8,12 @@ import {
   logoutUser,
   updateMyProfile,
 } from "../../api/client.js";
+import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import SkillMetricCard from "../../components/SkillMetricCard/SkillMetricCard.jsx";
+import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getUserReviews } from "../../api/reviewsApi.js";
+import { getUserMetrics } from "../../api/metricsApi.js";
 import "./ProfilePage.css";
 
 const EMPTY_PROFILE = {
@@ -45,29 +51,48 @@ function getPublicUserIdFromPath() {
 function mergeProfileData(base, apiData) {
   const baseObj = base || EMPTY_PROFILE;
   const displayName = apiData.displayName ?? baseObj.displayName ?? "";
+  const hardSkills = apiData.hardSkills ?? apiData.skills;
+  const softSkills = apiData.softSkills
+    ? {
+        averageScore: apiData.softSkills.value ?? apiData.softSkills.averageScore ?? null,
+        reviewsCount: apiData.reviewsCount ?? apiData.softSkills.reviewsCount ?? 0,
+      }
+    : baseObj.softSkills;
+  const stats = apiData.stats
+    ? apiData.stats
+    : {
+        ...baseObj.stats,
+        completedSessionsCount: apiData.completedSessionsCount
+          ?? baseObj.stats.completedSessionsCount,
+        reviewsCount: apiData.reviewsCount ?? baseObj.stats.reviewsCount,
+      };
   return {
     ...baseObj,
     id: apiData.userId || baseObj.id,
     displayName,
     initials: getInitials(displayName),
-    avatarUrl: apiData.avatarUrl ?? "",
-    bio: apiData.bio ?? "",
-    location: apiData.location ?? "",
-    skills: Array.isArray(apiData.skills) ? apiData.skills : [],
-    softSkills: apiData.softSkills ?? { averageScore: null, reviewsCount: 0 },
-    karma: apiData.karma ?? 0,
-    stats: apiData.stats ?? {
-      completedSessionsCount: 0,
-      reviewsCount: 0,
-      uniqueLearnersCount: 0,
-    },
-    resumeUrl: apiData.resumeUrl ?? "",
+    avatarUrl: apiData.avatarUrl ?? baseObj.avatarUrl,
+    bio: apiData.bio ?? baseObj.bio,
+    location: apiData.location ?? baseObj.location,
+    skills: Array.isArray(hardSkills)
+      ? hardSkills.map((skill) => ({ ...skill, name: skill.name ?? skill.skillName }))
+      : baseObj.skills,
+    softSkills,
+    karma: apiData.karma ?? baseObj.karma,
+    stats,
+    resumeUrl: apiData.resumeUrl ?? baseObj.resumeUrl,
   };
 }
 
 function Rating({ value }) {
   if (value === null) return <span className="no-rating">Пока нет оценок</span>;
   return <span className="rating-value"><b>{value.toFixed(1)}</b> / 5</span>;
+}
+
+function ReviewScore({ label, value }) {
+  if (value == null) return <span>{label} <b className="review-score">Нет оценки</b></span>;
+  const tone = value <= 2 ? "low" : value <= 4 ? "medium" : "high";
+  return <span>{label} <b className={`review-score review-score--${tone}`}>{value}/5</b></span>;
 }
 
 function navigateTo(path) {
@@ -84,6 +109,9 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [reviewsUnavailable, setReviewsUnavailable] = useState(false);
+  const [metricsUnavailable, setMetricsUnavailable] = useState(false);
   const [formValues, setFormValues] = useState({
     displayName: "",
     avatarUrl: "",
@@ -123,6 +151,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           const merged = mergeProfileData(EMPTY_PROFILE, data);
           setProfile(merged);
           setViewer({
+            id: merged.id,
             displayName: merged.displayName,
             initials: merged.initials,
           });
@@ -145,6 +174,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
           setProfile(mergeProfileData(EMPTY_PROFILE, data));
           if (meData?.displayName) {
             setViewer({
+              id: meData.id,
               displayName: meData.displayName,
               initials: getInitials(meData.displayName),
             });
@@ -172,6 +202,45 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
       isCancelled = true;
     };
   }, [isOwnProfile, navigate, userId]);
+
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) return undefined;
+    let isCancelled = false;
+
+    getUserReviews(profile.id)
+      .then((items) => {
+        if (!isCancelled) {
+          setReviewsUnavailable(false);
+          setReviews(items);
+        }
+      })
+      .catch((error) => {
+        if (!isCancelled) {
+          setReviews([]);
+          setReviewsUnavailable(error?.status === 404);
+        }
+      });
+
+    return () => { isCancelled = true; };
+  }, [isOwnProfile, profile?.id]);
+
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) return undefined;
+    let isCancelled = false;
+
+    getUserMetrics(profile.id)
+      .then((metrics) => {
+        if (!isCancelled) {
+          setMetricsUnavailable(false);
+          setProfile((current) => mergeProfileData(current, metrics));
+        }
+      })
+      .catch((error) => {
+        if (!isCancelled) setMetricsUnavailable(error?.status === 404);
+      });
+
+    return () => { isCancelled = true; };
+  }, [isOwnProfile, profile?.id]);
 
   function updateForm(event) {
     const { name, value } = event.target;
@@ -234,38 +303,32 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }
 
   const headerUser = isOwnProfile && profile ? profile : viewer;
+  const isViewingOwnProfile = isOwnProfile || Boolean(profile?.id && viewer?.id === profile.id);
+  const hasAuthenticatedViewer = Boolean(getAccessToken());
 
   return (
     <div className="profile-page">
-      <header className="profile-header">
-        <a className="profile-brand" href="/" aria-label="Репка — на главную">
-          <span aria-hidden="true">Р</span>
-          <strong>Репка</strong>
-        </a>
-        <nav aria-label="Основная навигация">
-          <a href="/">Главная</a>
-          <a href="/#hubs">Хабы</a>
-          <a href="/profile" aria-current={isOwnProfile ? "page" : undefined}>Профиль</a>
-        </nav>
-        {headerUser ? (
-          <a
-            className="profile-header-user"
-            href="/profile"
-            aria-label={`Пользователь ${headerUser.displayName}`}
-          >
-            <span>{headerUser.initials}</span>
-            <strong>{headerUser.displayName}</strong>
-          </a>
-        ) : (
-          <a className="profile-header-user" href="/login">
-            <strong>Войти</strong>
-          </a>
-        )}
-      </header>
+      <div className="profile-app-shell">
+        <SiteHeader
+          user={
+            headerUser
+              ? { displayName: headerUser.displayName, avatarUrl: headerUser.avatarUrl }
+              : null
+          }
+        />
 
-      <main className="profile-main">
+        <div
+          className={
+            hasAuthenticatedViewer
+              ? "profile-app-body"
+              : "profile-app-body profile-app-body--guest"
+          }
+        >
+          {hasAuthenticatedViewer && <WorkspaceSidebar activeItem="" />}
+          <div className="profile-app-content">
+            <main className="profile-main">
         <div className="profile-breadcrumbs" aria-label="Хлебные крошки">
-          <a href="/">Главная</a>
+          <a href="/hubs">Главная</a>
           <span aria-hidden="true">/</span>
           <span>{isOwnProfile ? "Мой профиль" : "Профиль участника"}</span>
         </div>
@@ -305,34 +368,34 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   <span>{profile.location || "Город не указан"}</span>
                 </div>
               </div>
-              {isOwnProfile ? (
-                <div className="public-profile-actions">
-                  <button
-                    className="edit-profile-button"
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    <span aria-hidden="true">✎</span> Редактировать профиль
-                  </button>
-                  <button className="edit-profile-button" type="button" onClick={handleLogout}>
-                    Выйти
-                  </button>
-                </div>
+              {isViewingOwnProfile ? (
+                isOwnProfile ? (
+                  <div className="public-profile-actions">
+                    <button
+                      className="edit-profile-button"
+                      type="button"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      <span aria-hidden="true">✎</span> Редактировать профиль
+                    </button>
+                    <button className="edit-profile-button" type="button" onClick={handleLogout}>
+                      Выйти
+                    </button>
+                  </div>
+                ) : (
+                  <a className="edit-profile-button" href="/profile">Перейти в мой профиль</a>
+                )
               ) : (
                 <div className="public-profile-actions">
                   <button
                     type="button"
-                    onClick={() =>
-                      setNotice("Создание занятия будет подключено отдельной задачей.")
-                    }
+                    onClick={() => setNotice("Создание занятия будет подключено отдельной задачей.")}
                   >
                     Предложить занятие
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setNotice("Личные сообщения будут подключены отдельной задачей.")
-                    }
+                    onClick={() => setNotice("Личные сообщения будут подключены отдельной задачей.")}
                   >
                     Написать
                   </button>
@@ -423,26 +486,47 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <p>HARD SKILLS</p>
                     <h2 id="skills-title">Навыки и оценки</h2>
                   </div>
+                  {metricsUnavailable && <p className="reviews-demo-note">Показатели пока недоступны: сервис метрик ещё не подключён.</p>}
                   {profile.skills.length > 0 ? (
-                    <ul className="skill-list">
+                    <div className="skill-list">
                       {profile.skills.map((skill, index) => (
-                        <li key={skill.name}>
-                          <span className={`skill-mark tone-${index + 1}`} aria-hidden="true">
-                            {skill.name.slice(0, 1)}
-                          </span>
-                          <div className="skill-main">
-                            <strong>{skill.name}</strong>
-                            <Rating value={skill.averageScore} />
-                          </div>
-                          {skill.isExpertVerified && (
-                            <span className="verified-skill">Подтверждено экспертом</span>
-                          )}
-                        </li>
+                        <SkillMetricCard key={skill.name} skill={skill} tone={(index % 4) + 1} />
                       ))}
-                    </ul>
+                    </div>
                   ) : (
                     <p className="profile-bio">Навыки пока не добавлены.</p>
                   )}
+                </section>
+
+                <section className="profile-card reviews-card" aria-labelledby="reviews-title">
+                  <div className="card-heading">
+                    <p>ПОДТВЕРЖДЁННАЯ ПРАКТИКА</p>
+                    <h2 id="reviews-title">Отзывы после занятий</h2>
+                  </div>
+                  {reviewsUnavailable && <p className="reviews-demo-note">Отзывы пока недоступны: сервис отзывов ещё не подключён.</p>}
+                  {reviews.length > 0 ? (
+                    <ul className="reviews-list">
+                      {reviews.map((review) => (
+                        <li key={review.id}>
+                          <div className="review-item__top">
+                            {review.learner?.id || review.learnerId ? (
+                              <Link to={`/users/${review.learner?.id || review.learnerId}`}>{review.learner?.displayName || review.learnerName || "Ученик"}</Link>
+                            ) : (
+                              <strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong>
+                            )}
+                            <time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time>
+                          </div>
+                          <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
+                          <div className="review-item__scores">
+                            <ReviewScore label="Знания" value={review.scores?.knowledge ?? review.knowledgeScore} />
+                            <ReviewScore label="Коммуникация" value={review.scores?.communication ?? review.communicationScore} />
+                            <ReviewScore label="Результат" value={review.scores?.effectiveness ?? review.effectivenessScore ?? review.outcomeScore} />
+                          </div>
+                          {review.comment && <p className="review-item__comment">{review.comment}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="profile-bio">Отзывов после занятий пока нет.</p>}
                 </section>
               </div>
 
@@ -485,10 +569,13 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
         )}
       </main>
 
-      <footer className="profile-footer">
-        <span>© 2026 Репка</span>
-        <span>Знания становятся ценнее, когда ими делятся.</span>
-      </footer>
+            <footer className="profile-footer">
+              <span>© 2026 Репка</span>
+              <span>Знания становятся ценнее, когда ими делятся.</span>
+            </footer>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

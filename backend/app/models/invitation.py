@@ -1,15 +1,7 @@
-from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import (
-    CheckConstraint,
-    DateTime,
-    ForeignKey,
-    Index,
-    String,
-    text,
-)
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,7 +12,7 @@ if TYPE_CHECKING:
 
 
 class ConversationInvitation(TimestampMixin, Base):
-    """Модель приглашения пользователя в приватный диалог."""
+    """Приглашение пользователя в личный диалог."""
 
     __tablename__ = "conversation_invitations"
 
@@ -30,7 +22,7 @@ class ConversationInvitation(TimestampMixin, Base):
             name="ck_invitation_different_users",
         ),
         CheckConstraint(
-            "status IN ('pending', 'accepted', 'rejected')",
+            "status IN ('pending', 'accepted', 'rejected', 'cancelled')",
             name="ck_invitation_status",
         ),
         Index(
@@ -52,23 +44,21 @@ class ConversationInvitation(TimestampMixin, Base):
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     recipient_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
         default="pending",
-    )
-
-    responded_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
+        server_default="pending",
     )
 
     sender: Mapped["User"] = relationship(

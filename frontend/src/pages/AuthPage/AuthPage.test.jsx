@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import AuthApp from "./AuthApp";
-import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import ProtectedRoute from "../../components/ProtectedRoute.jsx";
+import { AuthProvider, useAuth } from "../../context/AuthContext.jsx";
+import AuthPage from "./AuthPage.jsx";
 
 afterEach(() => {
   cleanup();
@@ -11,8 +11,20 @@ afterEach(() => {
 });
 
 function openRegistration() {
-  render(<AuthApp />);
+  render(<AuthPage />);
   fireEvent.click(screen.getByRole("button", { name: "Создать аккаунт" }));
+}
+
+function fillRegistration({ email = "alex@example.com", password = "secure-pass" } = {}) {
+  fireEvent.change(screen.getByLabelText("Имя или псевдоним"), {
+    target: { value: "Александра" },
+  });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText("Подтверждение пароля"), {
+    target: { value: password },
+  });
+  fireEvent.click(screen.getByLabelText(/Я принимаю условия Пользовательского соглашения/));
 }
 
 function AuthStatusProbe() {
@@ -25,11 +37,23 @@ function AuthStatusProbe() {
   );
 }
 
-describe("AuthApp", () => {
+describe("AuthPage", () => {
+  it("не показывает рабочее пространство на странице авторизации", () => {
+    render(<AuthPage />);
+
+    expect(
+      screen.queryByRole("complementary", { name: "Рабочее пространство" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("проверяет ограничения регистрации из backend-контракта и совпадение паролей", () => {
     openRegistration();
-    fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Тест" } });
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "test@example.com" } });
+    fireEvent.change(screen.getByLabelText("Имя или псевдоним"), {
+      target: { value: "Тест" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "test@example.com" },
+    });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Подтверждение пароля"), {
       target: { value: "different-pass" },
@@ -66,17 +90,11 @@ describe("AuthApp", () => {
 
     render(
       <AuthProvider>
-        <AuthApp initialMode="register" navigate={navigate} />
+        <AuthPage initialMode="register" navigate={navigate} />
         <AuthStatusProbe />
       </AuthProvider>,
     );
-    fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Александра" } });
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "alex@example.com" } });
-    fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secure-pass" } });
-    fireEvent.change(screen.getByLabelText("Подтверждение пароля"), {
-      target: { value: "secure-pass" },
-    });
-    fireEvent.click(screen.getByLabelText(/Я принимаю условия использования/));
+    fillRegistration();
     fireEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
     await waitFor(() => {
@@ -102,14 +120,8 @@ describe("AuthApp", () => {
       }),
     });
 
-    render(<AuthApp initialMode="register" />);
-    fireEvent.change(screen.getByLabelText("Имя или псевдоним"), { target: { value: "Алекс" } });
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "dup@example.com" } });
-    fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "secure-pass" } });
-    fireEvent.change(screen.getByLabelText("Подтверждение пароля"), {
-      target: { value: "secure-pass" },
-    });
-    fireEvent.click(screen.getByLabelText(/Я принимаю условия использования/));
+    render(<AuthPage initialMode="register" />);
+    fillRegistration({ email: "dup@example.com" });
     fireEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
     await waitFor(() => {
@@ -119,8 +131,18 @@ describe("AuthApp", () => {
     });
   });
 
+  it("переключает режим через navigate, чтобы не расходиться с роутером", () => {
+    const navigate = vi.fn();
+
+    render(<AuthPage navigate={navigate} />);
+    fireEvent.click(screen.getByRole("button", { name: "Создать аккаунт" }));
+
+    expect(navigate).toHaveBeenCalledWith("/register");
+    expect(screen.getByRole("heading", { name: "Начнём с знакомства" })).toBeInTheDocument();
+  });
+
   it("открывает регистрацию напрямую для маршрута /register", () => {
-    render(<AuthApp initialMode="register" />);
+    render(<AuthPage initialMode="register" />);
 
     expect(screen.getByRole("heading", { name: "Начнём с знакомства" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Зарегистрироваться" })).toBeInTheDocument();
@@ -143,4 +165,3 @@ describe("AuthApp", () => {
     expect(screen.queryByText("Приватный контент")).not.toBeInTheDocument();
   });
 });
-

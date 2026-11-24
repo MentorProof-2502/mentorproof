@@ -21,7 +21,7 @@ def _invitation_data(invitation: ConversationInvitation) -> dict:
         "recipientId": invitation.recipient_id,
         "status": invitation.status,
         "createdAt": invitation.created_at,
-        "respondedAt": invitation.responded_at,
+        "respondedAt": invitation.updated_at if invitation.status != "pending" else None,
     }
 
 
@@ -30,7 +30,7 @@ def _message_data(message) -> dict:
         "id": message.id,
         "conversationId": message.conversation_id,
         "senderId": message.sender_id,
-        "text": message.text,
+        "text": message.content,
         "createdAt": message.created_at,
         "readAt": message.read_at,
     }
@@ -63,8 +63,8 @@ async def _require_conversation(
         )
 
     if user_id not in (
-        conversation.participant_one_id,
-        conversation.participant_two_id,
+        conversation.user1_id,
+        conversation.user2_id,
     ):
         raise AppError(
             status_code=403,
@@ -298,14 +298,18 @@ async def list_conversations(
         session,
     )
 
+    sorted_conversations = sorted(
+        conversations,
+        key=lambda conv: (
+            last_messages[conv.id].created_at if conv.id in last_messages else conv.created_at
+        ),
+        reverse=True,
+    )
+
     items = []
 
-    for conversation in conversations:
-        other_user = (
-            conversation.participant_two
-            if conversation.participant_one_id == user.id
-            else conversation.participant_one
-        )
+    for conversation in sorted_conversations:
+        other_user = conversation.user2 if conversation.user1_id == user.id else conversation.user1
 
         last_message = last_messages.get(conversation.id)
 
@@ -335,11 +339,7 @@ async def get_conversation(
         session,
     )
 
-    other_user = (
-        conversation.participant_two
-        if conversation.participant_one_id == user.id
-        else conversation.participant_one
-    )
+    other_user = conversation.user2 if conversation.user1_id == user.id else conversation.user1
 
     last_message = await conversation_repository.get_last_message(
         conversation.id,

@@ -1,18 +1,17 @@
-
 """prevent duplicate pending invitations
 
 Revision ID: 6d0ae85c5ffc
-Revises: dc8e4da0cf67
+Revises: 3669ee33ebb3
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 from alembic import op
 
 revision: str = "6d0ae85c5ffc"
-down_revision: Union[str, Sequence[str], None] = "dc8e4da0cf67"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "3669ee33ebb3"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -29,6 +28,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(
-        "DROP INDEX uq_pending_invitation_user_pair"
-    )
+    op.execute("DROP INDEX uq_pending_invitation_user_pair")

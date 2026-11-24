@@ -7,17 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import context
 from app.core.config import settings
 from app.core.database import Base
-from app.models import (  # noqa: F401
-    Category,
-    Comment,
-    Conversation,
-    ConversationInvitation,
-    HubPost,
-    Message,
-    Profile,
-    SkillTag,
-    User,
-)
+import app.models  # noqa: F401
 
 config = context.config
 

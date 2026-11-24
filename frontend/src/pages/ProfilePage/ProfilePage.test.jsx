@@ -52,6 +52,7 @@ describe("ProfilePage", () => {
     expect(screen.getByText("ГЛОБАЛЬНАЯ КАРМА")).toBeInTheDocument();
     expect(screen.getByText("Общая статистика")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Рабочее пространство" })).toBeInTheDocument();
     expect(screen.getByText(/завершённых занятий/)).toBeInTheDocument();
   });
 
@@ -101,16 +102,34 @@ describe("ProfilePage", () => {
   });
 
   it("не показывает редактирование в публичном профиле и отображает «Войти» для гостя", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        userId: "u-2",
-        displayName: "Мария Соколова",
-        avatarUrl: null,
-        bio: "Преподаю математику",
-        location: "Санкт-Петербург",
-      }),
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = String(input);
+      let data;
+      if (path.endsWith("/metrics")) {
+        data = {
+          userId: "u-2",
+          completedSessionsCount: 12,
+          reviewsCount: 8,
+          softSkills: { value: 4.6, status: "available" },
+          karma: 120,
+          hardSkills: [{ skillId: "skill-1", skillName: "Python", averageScore: 4.8 }],
+        };
+      } else if (path.endsWith("/reviews")) {
+        data = { items: [] };
+      } else {
+        data = {
+          userId: "u-2",
+          displayName: "Мария Соколова",
+          avatarUrl: null,
+          bio: "Преподаю математику",
+          location: "Санкт-Петербург",
+        };
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => data,
+      });
     });
 
     render(<ProfilePage isOwnProfile={false} userId="u-2" />);
@@ -123,6 +142,10 @@ describe("ProfilePage", () => {
     expect(screen.getByRole("button", { name: "Предложить занятие" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Написать" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Войти" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Рабочее пространство" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Python")).toBeInTheDocument();
+    expect(screen.getByText("Преподаю математику")).toBeInTheDocument();
+    expect(screen.getByText("4.6")).toBeInTheDocument();
   });
 
   it("показывает экран 404, если публичный профиль не найден", async () => {
