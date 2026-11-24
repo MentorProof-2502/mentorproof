@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     KARMA_COMMENT_CREATED: int = Field(default=2, ge=1)
     KARMA_COMMENT_REACTION_RECEIVED: int = Field(default=10, ge=1)
     MIN_REVIEWS_FOR_SCORE: int = Field(default=1, ge=1)
+    SESSION_DISPUTE_WINDOW_HOURS: int = Field(default=72, ge=1)
 
     @property
     def cors_origins(self) -> list[str]:
