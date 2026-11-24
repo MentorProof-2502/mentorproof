@@ -195,7 +195,13 @@ function CreatePostModal({ onClose, onCreated }) {
             Хаб
             <select
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setSkillId("");
+                setSkillQuery("");
+                setSkills([]);
+                setError("");
+              }}
               disabled={loading}
             >
               <option value="">

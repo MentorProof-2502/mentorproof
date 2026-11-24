@@ -11,7 +11,8 @@ from app.schemas.comment import (
     CommentListResponse,
     CommentResponse,
 )
-from app.services import comment_service
+from app.schemas.reaction import ReactionResponse
+from app.services import comment_service, reaction_service
 
 router = APIRouter(prefix="/api/v1", tags=["comments"])
 
@@ -43,4 +44,27 @@ async def delete_comment(
 ):
     """Удалить свой комментарий."""
     await comment_service.delete_comment(commentId, current_user)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/comments/{commentId}/reactions",
+    response_model=ReactionResponse,
+    status_code=201,
+)
+async def add_comment_reaction(
+    commentId: UUID,
+    current_user: UserRecord = Depends(get_current_user),
+):
+    """Поставить положительную реакцию на комментарий."""
+    return await reaction_service.add_reaction(commentId, current_user)
+
+
+@router.delete("/comments/{commentId}/reactions", status_code=204)
+async def remove_comment_reaction(
+    commentId: UUID,
+    current_user: UserRecord = Depends(get_current_user),
+):
+    """Снять свою реакцию с комментария."""
+    await reaction_service.remove_reaction(commentId, current_user)
     return Response(status_code=204)

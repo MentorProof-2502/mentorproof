@@ -12,7 +12,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.auth import router as auth_router
 from app.api.categories import router as categories_router
 from app.api.comments import router as comments_router
+from app.api.conversations import router as conversations_router
 from app.api.health import router as health_router
+from app.api.metrics import router as metrics_router
 from app.api.posts import router as posts_router
 from app.api.profile import router as profile_router
 from app.core.config import settings
@@ -39,7 +41,12 @@ app.add_middleware(
 )
 
 
-def _error_response(status_code: int, code: str, message: str, details: list) -> JSONResponse:
+def _error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: list,
+) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
         content={
@@ -55,7 +62,12 @@ def _error_response(status_code: int, code: str, message: str, details: list) ->
 
 @app.exception_handler(AppError)
 async def app_error_handler(request: Request, exc: AppError):
-    return _error_response(exc.status_code, exc.code, exc.message, exc.details)
+    return _error_response(
+        exc.status_code,
+        exc.code,
+        exc.message,
+        exc.details,
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -68,7 +80,12 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         }
         for err in exc.errors()
     ]
-    return _error_response(400, "VALIDATION_ERROR", "Некорректные данные запроса", details)
+    return _error_response(
+        400,
+        "VALIDATION_ERROR",
+        "Некорректные данные запроса",
+        details,
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -86,12 +103,19 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    return _error_response(500, "INTERNAL_SERVER_ERROR", "Внутренняя ошибка сервера", [])
+    return _error_response(
+        500,
+        "INTERNAL_SERVER_ERROR",
+        "Внутренняя ошибка сервера",
+        [],
+    )
 
 
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(categories_router)
+app.include_router(conversations_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
+app.include_router(metrics_router)

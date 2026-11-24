@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
@@ -43,9 +43,6 @@ function MessagesPage() {
   const [messages, setMessages] = useState([]);
   const [invitations, setInvitations] = useState([]);
 
-  const [selectedConversation, setSelectedConversation] =
-    useState(null);
-
   const [messageText, setMessageText] = useState("");
 
   const [loading, setLoading] = useState(true);
@@ -54,45 +51,42 @@ function MessagesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const selectedConversation = conversationId
+    ? conversations.find((item) => String(item.id) === String(conversationId)) || null
+    : null;
 
   // Загружаем список диалогов
-  const loadConversations = useCallback(async () => {
-    try {
-      const data = await getConversations();
-
-      setConversations(data);
-
-      setInvitations(
-        data.invitations || []
-      );
-
-      if (conversationId) {
-        const selected = data.find(
-          (item) => String(item.id) === String(conversationId)
-        );
-
-        setSelectedConversation(selected || null);
-      }
-
-    } catch (err) {
-      setError(
-        err.message || "Не удалось загрузить диалоги."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [conversationId]);
-
-
   useEffect(() => {
-    loadConversations();
-  }, [loadConversations]);
+    let cancelled = false;
 
+    async function loadConversations() {
+      try {
+        const data = await getConversations();
+        if (cancelled) return;
+
+        setConversations(data);
+        setInvitations(data.invitations || []);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Не удалось загрузить диалоги.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadConversations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Загружаем сообщения выбранного диалога
   useEffect(() => {
     if (!conversationId) {
-      setMessages([]);
       return;
     }
 
@@ -196,6 +190,8 @@ function MessagesPage() {
       }
     : null;
 
+
+  const activeMessages = conversationId ? messages : [];
 
   const otherParticipant = selectedConversation?.participants
     ?.find(
@@ -344,7 +340,13 @@ function MessagesPage() {
                 );
               })}
 
-              {conversations.length === 0 && (
+              {loading && (
+                <p className="messages-page__empty">
+                  Загрузка диалогов...
+                </p>
+              )}
+
+              {!loading && conversations.length === 0 && (
                 <p className="messages-page__empty">
                   У вас пока нет диалогов.
                 </p>
@@ -412,7 +414,7 @@ function MessagesPage() {
 
                 <div className="messages-page__message-list">
 
-                  {messages.map((message) => {
+                  {activeMessages.map((message) => {
                     const ownMessage =
                       String(message.senderId) ===
                       String(currentUserId);
@@ -443,7 +445,7 @@ function MessagesPage() {
                     );
                   })}
 
-                  {messages.length === 0 && (
+                  {activeMessages.length === 0 && (
                     <p className="messages-page__empty">
                       Сообщений пока нет. Начните общение!
                     </p>

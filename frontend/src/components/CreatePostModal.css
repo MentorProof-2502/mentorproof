@@ -142,11 +142,11 @@
 .create-post-submit {
   padding: 13px 18px;
 
-  border: none;
+  border: 1px solid #e1b839;
   border-radius: 8px;
 
-  background: #5d52b8;
-  color: #ffffff;
+  background: var(--accent);
+  color: #2a352d;
 
   font-size: 15px;
   font-weight: 600;
@@ -156,7 +156,7 @@
 }
 
 .create-post-submit:hover {
-  background: #483d9a;
+  background: var(--accent-dark);
 }
 
 .create-post-submit:disabled {
