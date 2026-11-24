@@ -4,9 +4,10 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.models.category import Category
+from app.models.review import Review
 from app.models.session import Session as SessionModel
 from app.models.skill_tag import SkillTag
 from tests.conftest import AsyncSessionLocal
@@ -168,11 +169,15 @@ def test_list_and_get_sessions_with_filters_and_access(client):
         "/api/v1/sessions?role=mentor&status=proposed", headers=user_b["headers"]
     )
     assert mentor_list.status_code == 200
+    assert mentor_list.json()["total"] == 1
+    assert mentor_list.json()["limit"] == 20
+    assert mentor_list.json()["offset"] == 0
     assert len(mentor_list.json()["items"]) == 1
     assert mentor_list.json()["items"][0]["id"] == session_id
 
     learner_list = client.get("/api/v1/sessions?role=learner", headers=user_b["headers"])
     assert learner_list.status_code == 200
+    assert learner_list.json()["total"] == 0
     assert learner_list.json()["items"] == []
 
     detail_resp = client.get(f"/api/v1/sessions/{session_id}", headers=user_a["headers"])
@@ -336,3 +341,139 @@ def test_dispute_session_within_and_after_72h(client):
         headers=student["headers"],
     )
     assert expired_resp.status_code == 409
+
+
+def test_create_session_with_blank_message_and_pagination(client):
+    student = _create_user(client, "student6@example.com", "Student Six")
+    mentor = _create_user(client, "mentor6@example.com", "Mentor Six")
+    skill_id = _create_skill("Redis")
+
+    first = client.post(
+        "/api/v1/sessions",
+        json={
+            "mentorId": mentor["id"],
+            "skillId": skill_id,
+            "topic": "Кэширование",
+            "message": "   ",
+        },
+        headers=student["headers"],
+    )
+    assert first.status_code == 201
+    conv_id = first.json()["conversationId"]
+    assert conv_id is not None
+
+    messages_resp = client.get(
+        f"/api/v1/conversations/{conv_id}/messages",
+        headers=mentor["headers"],
+    )
+    assert messages_resp.status_code == 200
+    assert messages_resp.json()["items"] == []
+
+    second = client.post(
+        "/api/v1/sessions",
+        json={"mentorId": mentor["id"], "skillId": skill_id, "topic": "Очереди"},
+        headers=student["headers"],
+    )
+    assert second.status_code == 201
+
+    page_1 = client.get("/api/v1/sessions?limit=1&offset=0", headers=student["headers"])
+    assert page_1.status_code == 200
+    assert page_1.json()["total"] == 2
+    assert page_1.json()["limit"] == 1
+    assert page_1.json()["offset"] == 0
+    assert len(page_1.json()["items"]) == 1
+
+    page_2 = client.get("/api/v1/sessions?limit=1&offset=1", headers=student["headers"])
+    assert page_2.status_code == 200
+    assert page_2.json()["total"] == 2
+    assert len(page_2.json()["items"]) == 1
+    assert page_1.json()["items"][0]["id"] != page_2.json()["items"][0]["id"]
+
+
+def test_student_complete_cancel_states_and_dispute_updates_review(client):
+    student = _create_user(client, "student7@example.com", "Student Seven")
+    mentor = _create_user(client, "mentor7@example.com", "Mentor Seven")
+    skill_id = _create_skill("Kubernetes")
+
+    # Отмена из статуса agreed и in_progress
+    s_agreed = client.post(
+        "/api/v1/sessions",
+        json={"mentorId": mentor["id"], "skillId": skill_id, "topic": "Pods"},
+        headers=student["headers"],
+    ).json()
+    accept_agreed = client.post(
+        f"/api/v1/sessions/{s_agreed['id']}/accept", headers=mentor["headers"]
+    )
+    assert accept_agreed.status_code == 200
+    cancel_agreed = client.post(
+        f"/api/v1/sessions/{s_agreed['id']}/cancel", headers=mentor["headers"]
+    )
+    assert cancel_agreed.status_code == 200
+    assert cancel_agreed.json()["status"] == "cancelled"
+
+    s_in_progress = client.post(
+        "/api/v1/sessions",
+        json={"mentorId": mentor["id"], "skillId": skill_id, "topic": "Ingress"},
+        headers=student["headers"],
+    ).json()
+    client.post(f"/api/v1/sessions/{s_in_progress['id']}/accept", headers=mentor["headers"])
+    client.post(f"/api/v1/sessions/{s_in_progress['id']}/start", headers=student["headers"])
+    cancel_in_progress = client.post(
+        f"/api/v1/sessions/{s_in_progress['id']}/cancel", headers=student["headers"]
+    )
+    assert cancel_in_progress.status_code == 200
+    assert cancel_in_progress.json()["status"] == "cancelled"
+
+    # Завершение сессии учеником без тела запроса + перевод отзыва в under_review при споре
+    s_complete = client.post(
+        "/api/v1/sessions",
+        json={"mentorId": mentor["id"], "skillId": skill_id, "topic": "Helm"},
+        headers=student["headers"],
+    ).json()
+    client.post(f"/api/v1/sessions/{s_complete['id']}/accept", headers=mentor["headers"])
+    client.post(f"/api/v1/sessions/{s_complete['id']}/start", headers=mentor["headers"])
+    complete_resp = client.post(
+        f"/api/v1/sessions/{s_complete['id']}/complete", headers=student["headers"]
+    )
+    assert complete_resp.status_code == 200
+    assert complete_resp.json()["status"] == "completed"
+
+    # Запрещено отменять завершённую сессию
+    assert (
+        client.post(
+            f"/api/v1/sessions/{s_complete['id']}/cancel", headers=student["headers"]
+        ).status_code
+        == 409
+    )
+
+    async def _create_and_fetch_review() -> UUID:
+        async with AsyncSessionLocal() as db:
+            review = Review(
+                id=uuid4(),
+                session_id=UUID(s_complete["id"]),
+                reviewer_id=UUID(student["id"]),
+                reviewee_id=UUID(mentor["id"]),
+                comment="Отлично",
+                status="published",
+            )
+            db.add(review)
+            await db.commit()
+            return review.id
+
+    review_id = asyncio.run(_create_and_fetch_review())
+
+    dispute_resp = client.post(
+        f"/api/v1/sessions/{s_complete['id']}/dispute",
+        json={"reason": "Проверка отзыва при споре"},
+        headers=mentor["headers"],
+    )
+    assert dispute_resp.status_code == 200
+    assert dispute_resp.json()["status"] == "under_review"
+
+    async def _get_review_status() -> str:
+        async with AsyncSessionLocal() as db:
+            res = await db.scalar(select(Review.status).where(Review.id == review_id))
+            assert res is not None
+            return res
+
+    assert asyncio.run(_get_review_status()) == "under_review"

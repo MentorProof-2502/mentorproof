@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SessionStatus = Literal[
     "proposed",
@@ -28,6 +28,13 @@ class SessionCreate(BaseModel):
     skillId: UUID
     topic: str = Field(min_length=1, max_length=255)
     message: str | None = Field(default=None, min_length=1, max_length=10000)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _empty_message_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 class SessionCompleteRequest(BaseModel):
@@ -83,3 +90,6 @@ class SessionListResponse(BaseModel):
     """Список учебных сессий пользователя."""
 
     items: list[SessionResponse]
+    total: int
+    limit: int
+    offset: int

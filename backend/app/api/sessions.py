@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -45,10 +45,19 @@ async def create_session(
 async def list_sessions(
     role: SessionRoleFilter | None = None,
     status: SessionStatus | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     current_user: UserRecord = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await session_service.list_sessions(current_user, role, status, db)
+    return await session_service.list_sessions(
+        current_user,
+        role,
+        status,
+        limit,
+        offset,
+        db,
+    )
 
 
 @router.get(

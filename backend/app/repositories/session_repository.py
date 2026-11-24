@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -26,11 +26,14 @@ class PostgresSessionRepository:
         self,
         session_id: UUID,
         db: AsyncSession,
+        *,
+        for_update: bool = False,
     ) -> Session | None:
         """Возвращает сессию по ID с загруженными участниками, навыком и отзывом."""
-        result = await db.execute(
-            select(Session).options(*self._session_options()).where(Session.id == session_id)
-        )
+        stmt = select(Session).options(*self._session_options()).where(Session.id == session_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
     async def create_session(
@@ -65,24 +68,35 @@ class PostgresSessionRepository:
         user_id: UUID,
         role: str | None,
         status: str | None,
+        limit: int,
+        offset: int,
         db: AsyncSession,
-    ) -> list[Session]:
-        """Возвращает список сессий пользователя с фильтрацией по роли и статусу."""
-        stmt = select(Session).options(*self._session_options())
-
+    ) -> tuple[list[Session], int]:
+        """Возвращает страницу сессий пользователя и их общее количество."""
+        filters = []
         if role == "mentor":
-            stmt = stmt.where(Session.mentor_id == user_id)
+            filters.append(Session.mentor_id == user_id)
         elif role == "learner":
-            stmt = stmt.where(Session.student_id == user_id)
+            filters.append(Session.student_id == user_id)
         else:
-            stmt = stmt.where(or_(Session.mentor_id == user_id, Session.student_id == user_id))
+            filters.append(or_(Session.mentor_id == user_id, Session.student_id == user_id))
 
         if status is not None:
-            stmt = stmt.where(Session.status == status)
+            filters.append(Session.status == status)
 
-        stmt = stmt.order_by(Session.created_at.desc())
+        total_stmt = select(func.count(Session.id)).where(*filters)
+        total = int((await db.scalar(total_stmt)) or 0)
+
+        stmt = (
+            select(Session)
+            .options(*self._session_options())
+            .where(*filters)
+            .order_by(Session.created_at.desc(), Session.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
         result = await db.execute(stmt)
-        return list(result.scalars().all())
+        return list(result.scalars().all()), total
 
     async def reload_session(
         self,

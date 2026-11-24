@@ -79,8 +79,14 @@ async def _get_participant_session(
     session_id: UUID,
     user_id: UUID,
     db: AsyncSession,
+    *,
+    for_update: bool = False,
 ) -> Session:
-    session_obj = await session_repository.get_by_id(session_id, db)
+    session_obj = await session_repository.get_by_id(
+        session_id,
+        db,
+        for_update=for_update,
+    )
     if session_obj is None:
         raise AppError(404, "SESSION_NOT_FOUND", "Учебная сессия не найдена")
     if user_id not in (session_obj.mentor_id, session_obj.student_id):
@@ -138,16 +144,25 @@ async def list_sessions(
     current_user: UserRecord,
     role: SessionRoleFilter | None,
     status: SessionStatus | None,
+    limit: int,
+    offset: int,
     db: AsyncSession,
 ) -> SessionListResponse:
     """Возвращает список учебных сессий текущего пользователя."""
-    sessions = await session_repository.list_user_sessions(
+    sessions, total = await session_repository.list_user_sessions(
         user_id=current_user.id,
         role=role,
         status=status,
+        limit=limit,
+        offset=offset,
         db=db,
     )
-    return SessionListResponse(items=[_format_session(item) for item in sessions])
+    return SessionListResponse(
+        items=[_format_session(item) for item in sessions],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 async def get_session(
@@ -166,7 +181,12 @@ async def accept_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Принятие предложения занятия ментором (proposed -> agreed)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if current_user.id != session_obj.mentor_id:
         raise AppError(
             403,
@@ -191,7 +211,12 @@ async def reject_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Отклонение предложения занятия ментором (proposed -> rejected)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if current_user.id != session_obj.mentor_id:
         raise AppError(
             403,
@@ -216,7 +241,12 @@ async def cancel_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Отмена занятия любым участником (proposed | agreed | in_progress -> cancelled)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if session_obj.status not in _CANCELLABLE_STATUSES:
         raise AppError(
             409,
@@ -235,7 +265,12 @@ async def start_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Начало занятия любым участником (agreed -> in_progress)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if session_obj.status != "agreed":
         raise AppError(
             409,
@@ -256,7 +291,12 @@ async def complete_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Завершение занятия любым участником (in_progress -> completed)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if session_obj.status != "in_progress":
         raise AppError(
             409,
@@ -264,6 +304,7 @@ async def complete_session(
             "Завершить можно только занятие в статусе in_progress",
         )
 
+    skill_changed = False
     if data is not None and data.skillId is not None and data.skillId != session_obj.skill_tag_id:
         if current_user.id != session_obj.mentor_id:
             raise AppError(
@@ -275,10 +316,12 @@ async def complete_session(
         if skill is None or skill.status != "active":
             raise AppError(404, "SKILL_NOT_FOUND", "Навык не найден")
         session_obj.skill_tag_id = data.skillId
+        skill_changed = True
 
     session_obj.status = "completed"
     session_obj.ended_at = datetime.now(UTC)
-    session_obj = await session_repository.reload_session(session_obj, db)
+    if skill_changed:
+        session_obj = await session_repository.reload_session(session_obj, db)
     await db.commit()
 
     await metric_service.recalculate_mentor_metrics(
@@ -295,7 +338,12 @@ async def dispute_session(
     db: AsyncSession,
 ) -> SessionResponse:
     """Оспаривание завершения занятия в течение 72 часов (completed -> under_review)."""
-    session_obj = await _get_participant_session(session_id, current_user.id, db)
+    session_obj = await _get_participant_session(
+        session_id,
+        current_user.id,
+        db,
+        for_update=True,
+    )
     if session_obj.status != "completed":
         raise AppError(
             409,
