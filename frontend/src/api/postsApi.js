@@ -5,18 +5,30 @@ export function getCategories() {
   return apiRequest("/categories", { skipAuth: true });
 }
 
-// Получить список навыков по поисковому запросу и/или категории
-export function getSkills({ query = "", categoryId = "", limit = 100 } = {}) {
+// Получить список навыков
+export function getSkills({
+  query = "",
+  categoryId = "",
+  limit = 100,
+} = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
+
   if (query.trim()) params.set("query", query.trim());
   if (categoryId) params.set("categoryId", categoryId);
 
   return apiRequest(`/skills?${params}`, { skipAuth: true });
 }
 
-// Получить страницу общей ленты с серверными фильтрами
-export function getPosts({ categoryId = "", skillId = "", search = "", cursor = "", limit = 6 } = {}) {
+// Получить список публикаций
+export function getPosts({
+  categoryId = "",
+  skillId = "",
+  search = "",
+  cursor = "",
+  limit = 6,
+} = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
+
   if (categoryId) params.set("categoryId", categoryId);
   if (skillId) params.set("skillId", skillId);
   if (search.trim()) params.set("search", search.trim());
@@ -25,7 +37,7 @@ export function getPosts({ categoryId = "", skillId = "", search = "", cursor = 
   return apiRequest(`/posts?${params}`, { skipAuth: true });
 }
 
-// Получить публикацию для детальной страницы
+// Получить публикацию по ID
 export function getPost(postId) {
   return apiRequest(`/posts/${postId}`, { skipAuth: true });
 }

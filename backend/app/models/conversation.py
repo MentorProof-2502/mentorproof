@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
-from uuid import UUID, uuid4
 from typing import TYPE_CHECKING
+from uuid import UUID, uuid4
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
