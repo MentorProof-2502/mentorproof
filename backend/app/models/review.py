@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,21 +27,21 @@ class Review(Base):
 
     session_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("sessions.id"),
+        ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
         unique=True,
     )
 
     reviewer_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     reviewee_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -67,6 +67,7 @@ class Review(Base):
 
     session: Mapped["Session"] = relationship(
         "Session",
+        back_populates="review",
     )
 
     reviewer: Mapped["User"] = relationship(
@@ -82,4 +83,22 @@ class Review(Base):
     scores: Mapped[list["ReviewScore"]] = relationship(
         "ReviewScore",
         back_populates="review",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "reviewer_id <> reviewee_id",
+            name="ck_reviews_different_users",
+        ),
+        CheckConstraint(
+            "status IN ('published', 'hidden', 'under_review')",
+            name="ck_reviews_valid_status",
+        ),
+        Index(
+            "ix_reviews_reviewee_created",
+            "reviewee_id",
+            "created_at",
+        ),
     )

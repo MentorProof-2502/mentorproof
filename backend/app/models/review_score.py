@@ -24,7 +24,7 @@ class ReviewScore(Base):
 
     review_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("reviews.id"),
+        ForeignKey("reviews.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )

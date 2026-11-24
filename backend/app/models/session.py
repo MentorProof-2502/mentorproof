@@ -10,6 +10,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.conversation import Conversation
+    from app.models.review import Review
     from app.models.skill_tag import SkillTag
     from app.models.user import User
 
@@ -27,28 +28,28 @@ class Session(Base):
 
     mentor_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     student_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     skill_tag_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("skill_tags.id"),
+        ForeignKey("skill_tags.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     conversation_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("conversations.id"),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
@@ -110,10 +111,20 @@ class Session(Base):
         "Conversation",
     )
 
+    review: Mapped["Review | None"] = relationship(
+        "Review",
+        back_populates="session",
+        uselist=False,
+    )
+
     __table_args__ = (
         CheckConstraint(
             "mentor_id <> student_id",
             name="ck_sessions_different_users",
+        ),
+        CheckConstraint(
+            "length(trim(topic)) > 0",
+            name="ck_sessions_topic_not_blank",
         ),
         CheckConstraint(
             "status IN ('proposed', 'agreed', 'in_progress', "

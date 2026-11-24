@@ -1,7 +1,7 @@
 """create sessions reviews and review scores
 
 Revision ID: 68119bb95e84
-Revises: 3669ee33ebb3
+Revises: 6d0ae85c5ffc
 Create Date: 2026-11-23 13:58:45.053423
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "68119bb95e84"
-down_revision: Union[str, Sequence[str], None] = "3669ee33ebb3"
+down_revision: Union[str, Sequence[str], None] = "6d0ae85c5ffc"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -44,22 +44,27 @@ def upgrade() -> None:
             "status IN ('proposed', 'agreed', 'in_progress', 'completed', 'under_review', 'cancelled', 'rejected')",
             name="ck_sessions_valid_status",
         ),
+        sa.CheckConstraint("length(trim(topic)) > 0", name="ck_sessions_topic_not_blank"),
         sa.CheckConstraint("mentor_id <> student_id", name="ck_sessions_different_users"),
         sa.ForeignKeyConstraint(
             ["conversation_id"],
             ["conversations.id"],
+            ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["mentor_id"],
             ["users.id"],
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["skill_tag_id"],
             ["skill_tags.id"],
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["student_id"],
             ["users.id"],
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -83,20 +88,31 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
+        sa.CheckConstraint("reviewer_id <> reviewee_id", name="ck_reviews_different_users"),
+        sa.CheckConstraint(
+            "status IN ('published', 'hidden', 'under_review')",
+            name="ck_reviews_valid_status",
+        ),
         sa.ForeignKeyConstraint(
             ["reviewee_id"],
             ["users.id"],
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["reviewer_id"],
             ["users.id"],
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["session_id"],
             ["sessions.id"],
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("session_id"),
+    )
+    op.create_index(
+        "ix_reviews_reviewee_created", "reviews", ["reviewee_id", "created_at"], unique=False
     )
     op.create_index(op.f("ix_reviews_reviewee_id"), "reviews", ["reviewee_id"], unique=False)
     op.create_index(op.f("ix_reviews_reviewer_id"), "reviews", ["reviewer_id"], unique=False)
@@ -114,6 +130,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["review_id"],
             ["reviews.id"],
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
@@ -135,6 +152,7 @@ def downgrade() -> None:
     op.drop_table("review_scores")
     op.drop_index(op.f("ix_reviews_reviewer_id"), table_name="reviews")
     op.drop_index(op.f("ix_reviews_reviewee_id"), table_name="reviews")
+    op.drop_index("ix_reviews_reviewee_created", table_name="reviews")
     op.drop_table("reviews")
     op.drop_index(op.f("ix_sessions_student_id"), table_name="sessions")
     op.drop_index(op.f("ix_sessions_skill_tag_id"), table_name="sessions")
