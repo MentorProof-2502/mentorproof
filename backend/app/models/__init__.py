@@ -9,6 +9,9 @@ from app.models.message import Message
 from app.models.metric_event import MetricEvent
 from app.models.profile import Profile
 from app.models.reaction import Reaction
+from app.models.review import Review
+from app.models.review_score import ReviewScore
+from app.models.session import Session
 from app.models.skill_tag import SkillTag
 from app.models.user import User
 from app.models.user_metric import UserMetric
@@ -24,6 +27,9 @@ __all__ = [
     "MetricEvent",
     "Profile",
     "Reaction",
+    "Review",
+    "ReviewScore",
+    "Session",
     "SkillTag",
     "User",
     "UserMetric",
