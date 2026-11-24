@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     DB_POOL_RECYCLE: int = Field(default=1800, ge=1)
     DB_POOL_PRE_PING: bool = True
 
+    KARMA_POST_CREATED: int = Field(default=5, ge=1)
+    KARMA_COMMENT_CREATED: int = Field(default=2, ge=1)
+    KARMA_COMMENT_REACTION_RECEIVED: int = Field(default=10, ge=1)
+    MIN_REVIEWS_FOR_SCORE: int = Field(default=1, ge=1)
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]

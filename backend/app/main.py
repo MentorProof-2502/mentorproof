@@ -14,6 +14,7 @@ from app.api.categories import router as categories_router
 from app.api.comments import router as comments_router
 from app.api.conversations import router as conversations_router
 from app.api.health import router as health_router
+from app.api.metrics import router as metrics_router
 from app.api.posts import router as posts_router
 from app.api.profile import router as profile_router
 from app.core.config import settings
@@ -117,3 +118,4 @@ app.include_router(categories_router)
 app.include_router(conversations_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
+app.include_router(metrics_router)

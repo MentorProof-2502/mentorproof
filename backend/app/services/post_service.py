@@ -8,6 +8,7 @@ from app.repositories.catalog_repository import catalog_repository
 from app.repositories.post_repository import post_repository
 from app.repositories.user_repository import UserRecord, user_repository
 from app.schemas.post import PostCreateRequest
+from app.services import metric_service
 
 
 def _post_item(post: HubPost, user: UserRecord | None, comments_count: int) -> dict:
@@ -46,6 +47,7 @@ async def create_post(data: PostCreateRequest, current_user: UserRecord) -> dict
         title=data.title,
         content=data.content,
     )
+    await metric_service.award_karma_for_post(current_user.id, post.id)
     return _post_item(post, current_user, 0)
 
 
