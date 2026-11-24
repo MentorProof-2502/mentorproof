@@ -18,6 +18,7 @@ from app.api.metrics import router as metrics_router
 from app.api.posts import router as posts_router
 from app.api.profile import router as profile_router
 from app.api.sessions import router as sessions_router
+from app.api.reviews import router as reviews_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.errors import AppError
@@ -121,3 +122,4 @@ app.include_router(posts_router)
 app.include_router(comments_router)
 app.include_router(metrics_router)
 app.include_router(sessions_router)
+app.include_router(reviews_router)
