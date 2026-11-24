@@ -3,24 +3,30 @@
 from uuid import UUID
 
 from app.core.errors import AppError
+from app.models.hub_post import HubPost
 from app.repositories.comment_repository import comment_repository
 from app.repositories.post_repository import post_repository
+from app.repositories.reaction_repository import reaction_repository
 from app.repositories.user_repository import UserRecord, user_repository
 from app.schemas.comment import CommentCreateRequest
+from app.services import metric_service
 
 
-async def _ensure_post(post_id: UUID) -> None:
+async def _ensure_post(post_id: UUID) -> HubPost:
     post = await post_repository.get_by_id(post_id)
     if post is None or post.status != "published":
         raise AppError(404, "POST_NOT_FOUND", "Публикация не найдена")
+    return post
 
 
 async def list_comments(post_id: UUID) -> dict:
     await _ensure_post(post_id)
     comments = await comment_repository.list_by_post(post_id)
+    published_ids = {comment.id for comment in comments if comment.status == "published"}
     authors = await user_repository.get_by_ids(
         {comment.author_id for comment in comments if comment.status == "published"}
     )
+    reaction_counts = await reaction_repository.count_by_comment_ids(published_ids)
     items = []
     for comment in comments:
         author = None
@@ -39,7 +45,9 @@ async def list_comments(post_id: UUID) -> dict:
                 "author": author,
                 "content": comment.content if comment.status == "published" else None,
                 "status": comment.status,
-                "reactionsCount": 0,  # TODO: реакции на комментарии вне задачи BACKEND-8
+                "reactionsCount": (
+                    reaction_counts.get(comment.id, 0) if comment.status == "published" else 0
+                ),
                 "createdAt": comment.created_at,
             }
         )
@@ -51,7 +59,7 @@ async def create_comment(
     data: CommentCreateRequest,
     current_user: UserRecord,
 ) -> dict:
-    await _ensure_post(post_id)
+    post = await _ensure_post(post_id)
 
     if data.parentId is not None:
         parent = await comment_repository.get_by_id(data.parentId)
@@ -64,6 +72,8 @@ async def create_comment(
         parent_id=data.parentId,
         content=data.content,
     )
+    if post.author_id != current_user.id:
+        await metric_service.award_karma_for_comment(current_user.id, comment.id)
     return {
         "id": comment.id,
         "postId": comment.post_id,
