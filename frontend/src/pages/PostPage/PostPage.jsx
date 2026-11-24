@@ -417,6 +417,17 @@ function PostPage() {
                 Предложить занятие
               </Link>
 
+              {isAuthenticated &&
+                author.id &&
+                String(currentUserId) !== String(author.id) && (
+                  <Link
+                    className="post-page__button post-page__button--outline"
+                    to={`/messages?userId=${encodeURIComponent(author.id)}`}
+                  >
+                    Написать автору
+                  </Link>
+                )}
+
             </div>
 
           </article>

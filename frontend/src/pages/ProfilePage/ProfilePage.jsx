@@ -395,7 +395,9 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNotice("Личные сообщения будут подключены отдельной задачей.")}
+                    onClick={() =>
+                      navigate(`/messages?userId=${encodeURIComponent(profile.id)}`)
+                    }
                   >
                     Написать
                   </button>
@@ -581,4 +583,3 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
 }
 
 export default ProfilePage;
-
