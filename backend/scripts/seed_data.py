@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -393,7 +393,18 @@ SEED_CONVERSATIONS = [
     },
 ]
 
-SEED_MESSAGES = [
+
+class SeedMessage(TypedDict):
+    sender: str
+    content: str
+
+
+class SeedConversationMessages(TypedDict):
+    topic: str
+    messages: list[SeedMessage]
+
+
+SEED_MESSAGES: list[SeedConversationMessages] = [
     {
         "topic": "Оптимизация PostgreSQL",
         "messages": [
@@ -532,7 +543,15 @@ SEED_SESSIONS = [
     },
 ]
 
-SEED_REVIEWS = [
+
+class SeedReview(TypedDict):
+    session_topic: str
+    comment: str
+    status: str
+    scores: dict[str, int]
+
+
+SEED_REVIEWS: list[SeedReview] = [
     {
         "session_topic": "Основы Python для автоматизации",
         "comment": "Отличное занятие! Наставник подробно объяснил основы Python и помог разобраться с практическими задачами.",
@@ -1040,6 +1059,8 @@ async def seed_sessions(
             started_at = datetime.now(timezone.utc) - timedelta(days=7)
 
         if status in ("completed", "under_review"):
+            if started_at is None:
+                raise ValueError("Для завершённой сессии необходима дата начала")
             ended_at = started_at + timedelta(hours=1)
 
         new_session = Session(
@@ -1115,9 +1136,10 @@ async def seed_reputation_metrics() -> None:
             )
 
         # Karma за демонстрационные комментарии.
-        for item in SEED_COMMENTS:
+        for comment_item in SEED_COMMENTS:
             if not all(
-                item.get(key) is not None for key in ("post_title", "author_email", "content")
+                comment_item.get(key) is not None
+                for key in ("post_title", "author_email", "content")
             ):
                 continue
 
@@ -1126,14 +1148,14 @@ async def seed_reputation_metrics() -> None:
                 .join(User, User.id == Comment.author_id)
                 .join(HubPost, HubPost.id == Comment.post_id)
                 .where(
-                    User.email == item["author_email"],
-                    HubPost.title == item["post_title"],
-                    Comment.content == item["content"],
+                    User.email == comment_item["author_email"],
+                    HubPost.title == comment_item["post_title"],
+                    Comment.content == comment_item["content"],
                 )
             )
             row = (await session.execute(stmt)).one_or_none()
             if row is None:
-                raise ValueError(f"Не найден комментарий: {item['key']}")
+                raise ValueError(f"Не найден комментарий: {comment_item['key']}")
 
             comment_id, author_id = row
             await metric_repository.record_karma_event(
