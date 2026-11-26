@@ -101,27 +101,29 @@ async def _format_resume(db: AsyncSession, resume: CandidateResume) -> ResumeRes
             },
         )
 
-    return ResumeResponse(
-        id=resume.id,
-        user_id=user_id,
-        professional_title=resume.professional_title,
-        summary=resume.summary,
-        experience_description=resume.experience_description,
-        education=resume.education,
-        portfolio_url=resume.portfolio_url,
-        other_links=resume.other_links,
-        job_preferences=resume.job_preferences,
-        status=resume.status,
-        visibility=resume.visibility,
-        platformMetrics={
-            "softSkillsScore": metrics["softSkills"]["value"],
-            "karma": metrics["karma"],
-            "totalCompletedSessions": completed_count,
-            "uniqueLearnersCount": unique_learners,
-            "hardSkills": sorted(
-                hard_skills.values(),
-                key=lambda skill: (skill["skillName"].casefold(), skill["skillId"]),
-            ),
-        },
-        updated_at=resume.updated_at,
+    return ResumeResponse.model_validate(
+        {
+            "id": resume.id,
+            "user_id": user_id,
+            "professional_title": resume.professional_title,
+            "summary": resume.summary,
+            "experience_description": resume.experience_description,
+            "education": resume.education,
+            "portfolio_url": resume.portfolio_url,
+            "other_links": resume.other_links,
+            "job_preferences": resume.job_preferences,
+            "status": resume.status,
+            "visibility": resume.visibility,
+            "platformMetrics": {
+                "softSkillsScore": metrics["softSkills"]["value"],
+                "karma": metrics["karma"],
+                "totalCompletedSessions": completed_count,
+                "uniqueLearnersCount": unique_learners,
+                "hardSkills": sorted(
+                    hard_skills.values(),
+                    key=lambda skill: (skill["skillName"].casefold(), skill["skillId"]),
+                ),
+            },
+            "updated_at": resume.updated_at,
+        }
     )
