@@ -1,8 +1,10 @@
 """Database models for MentorProof."""
 
+from app.models.candidate_resume import CandidateResume
 from app.models.category import Category
 from app.models.comment import Comment
 from app.models.conversation import Conversation
+from app.models.expert_verification import ExpertVerification
 from app.models.hub_post import HubPost
 from app.models.invitation import ConversationInvitation
 from app.models.message import Message
@@ -18,10 +20,12 @@ from app.models.user_metric import UserMetric
 from app.models.user_skill_metric import UserSkillMetric
 
 __all__ = [
+    "CandidateResume",
     "Category",
     "Comment",
     "Conversation",
     "ConversationInvitation",
+    "ExpertVerification",
     "HubPost",
     "Message",
     "MetricEvent",
