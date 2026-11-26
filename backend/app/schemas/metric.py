@@ -26,6 +26,7 @@ class HardSkillMetricResponse(BaseModel):
     reviewsCount: int
     averageScore: float | None = None
     status: MetricStatus
+    isExpertVerified: bool = False
 
 
 class UserMetricsResponse(BaseModel):

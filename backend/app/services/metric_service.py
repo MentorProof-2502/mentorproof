@@ -3,8 +3,10 @@
 from uuid import UUID
 
 from app.core.config import settings
+from app.core.database import AsyncSessionLocal
 from app.core.errors import AppError
 from app.models.user_skill_metric import UserSkillMetric
+from app.repositories import verification_repository
 from app.repositories.catalog_repository import catalog_repository
 from app.repositories.metric_repository import metric_repository
 from app.repositories.user_repository import user_repository
@@ -18,7 +20,7 @@ async def _ensure_active_user(user_id: UUID) -> None:
         raise AppError(404, "USER_NOT_FOUND", "Пользователь не найден")
 
 
-def _format_hard_skill(metric: UserSkillMetric, skill_name: str) -> dict:
+def _format_hard_skill(metric: UserSkillMetric, skill_name: str, verified: bool) -> dict:
     average_score = (
         round(float(metric.hard_skill_score), 2)
         if metric.hard_skill_score is not None
@@ -33,7 +35,36 @@ def _format_hard_skill(metric: UserSkillMetric, skill_name: str) -> dict:
         "reviewsCount": metric.review_count,
         "averageScore": average_score,
         "status": "available" if average_score is not None else "insufficient_data",
+        "isExpertVerified": verified,
     }
+
+
+def _empty_hard_skill(skill_id: UUID, skill_name: str, verified: bool) -> dict:
+    return {
+        "skillId": skill_id,
+        "skillName": skill_name,
+        "completedSessionsCount": 0,
+        "uniqueLearnersCount": 0,
+        "reviewsCount": 0,
+        "averageScore": None,
+        "status": "insufficient_data",
+        "isExpertVerified": verified,
+    }
+
+
+async def _get_hard_skills(user_id: UUID) -> list[dict]:
+    skill_rows = await metric_repository.list_user_skill_metrics(user_id)
+    async with AsyncSessionLocal() as db:
+        verified_skills = await verification_repository.list_verified_skills(db, user_id)
+    skills = {
+        metric.skill_tag_id: _format_hard_skill(
+            metric, name, metric.skill_tag_id in verified_skills
+        )
+        for metric, name in skill_rows
+    }
+    for skill_id, (_, name) in verified_skills.items():
+        skills.setdefault(skill_id, _empty_hard_skill(skill_id, name, True))
+    return list(skills.values())
 
 
 async def award_karma_for_post(user_id: UUID, post_id: UUID) -> bool:
@@ -97,7 +128,6 @@ async def get_user_metrics(user_id: UUID) -> dict:
     await _ensure_active_user(user_id)
 
     user_metric = await metric_repository.get_user_metric(user_id)
-    skill_rows = await metric_repository.list_user_skill_metrics(user_id)
     completed_sessions, reviews_count = await metric_repository.get_session_review_totals(user_id)
 
     soft_value = (
@@ -118,17 +148,16 @@ async def get_user_metrics(user_id: UUID) -> dict:
             "description": _SOFT_SKILLS_DESCRIPTION,
         },
         "karma": user_metric.global_karma if user_metric is not None else 0,
-        "hardSkills": [_format_hard_skill(metric, skill_name) for metric, skill_name in skill_rows],
+        "hardSkills": await _get_hard_skills(user_id),
     }
 
 
 async def get_user_skills(user_id: UUID) -> dict:
     """Возвращает список практикуемых навыков пользователя с их статистикой."""
     await _ensure_active_user(user_id)
-    skill_rows = await metric_repository.list_user_skill_metrics(user_id)
     return {
         "userId": user_id,
-        "items": [_format_hard_skill(metric, skill_name) for metric, skill_name in skill_rows],
+        "items": await _get_hard_skills(user_id),
     }
 
 
@@ -141,16 +170,10 @@ async def get_user_skill_metrics(user_id: UUID, skill_id: UUID) -> dict:
         raise AppError(404, "SKILL_NOT_FOUND", "Навык не найден")
 
     row = await metric_repository.get_user_skill_metric(user_id, skill_id)
+    async with AsyncSessionLocal() as db:
+        verified = bool(await verification_repository.list_verified_skills(db, user_id, skill_id))
     if row is None:
-        return {
-            "skillId": skill.id,
-            "skillName": skill.name,
-            "completedSessionsCount": 0,
-            "uniqueLearnersCount": 0,
-            "reviewsCount": 0,
-            "averageScore": None,
-            "status": "insufficient_data",
-        }
+        return _empty_hard_skill(skill.id, skill.name, verified)
 
     metric, skill_name = row
-    return _format_hard_skill(metric, skill_name)
+    return _format_hard_skill(metric, skill_name, verified)
