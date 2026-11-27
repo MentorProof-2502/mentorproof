@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from app.models.hub_post import HubPost
     from app.models.skill_tag import SkillTag
     from app.models.user import User
+    from app.models.conversation import Conversation
+    from app.models.session import Session
 
 SEED_DATA: dict[str, dict] = {
     "Программирование": {
@@ -368,6 +370,293 @@ SEED_COMMENTS: list[dict[str, str | None]] = [
         ),
     },
 ]
+SEED_CONVERSATIONS = [
+    {
+        "user1": "alex.python@mentorproof.demo",
+        "user2": "ivan.data@mentorproof.demo",
+        "topic": "Оптимизация PostgreSQL",
+    },
+    {
+        "user1": "maria.math@mentorproof.demo",
+        "user2": "ivan.data@mentorproof.demo",
+        "topic": "Линейная алгебра и SVD",
+    },
+    {
+        "user1": "elena.lang@mentorproof.demo",
+        "user2": "alex.python@mentorproof.demo",
+        "topic": "Техническое собеседование на английском",
+    },
+    {
+        "user1": "dmitry.design@mentorproof.demo",
+        "user2": "alex.python@mentorproof.demo",
+        "topic": "UI/UX и дизайн интерфейса",
+    },
+]
+
+
+class SeedMessage(TypedDict):
+    sender: str
+    content: str
+
+
+class SeedConversationMessages(TypedDict):
+    topic: str
+    messages: list[SeedMessage]
+
+
+SEED_MESSAGES: list[SeedConversationMessages] = [
+    {
+        "topic": "Оптимизация PostgreSQL",
+        "messages": [
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": "Привет! Поможешь разобраться с оптимизацией SQL-запросов?",
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": "Привет! Конечно. Начнём с EXPLAIN ANALYZE и проверки индексов.",
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": "Отлично, подготовлю пример медленного запроса.",
+            },
+        ],
+    },
+    {
+        "topic": "Линейная алгебра и SVD",
+        "messages": [
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": "Мария, здравствуйте! Хочу лучше понять сингулярное разложение матриц.",
+            },
+            {
+                "sender": "maria.math@mentorproof.demo",
+                "content": "Здравствуйте! Разберём SVD на небольшом числовом примере.",
+            },
+        ],
+    },
+    {
+        "topic": "Техническое собеседование на английском",
+        "messages": [
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": "Елена, добрый день! Мне нужна практика английского перед техническим интервью.",
+            },
+            {
+                "sender": "elena.lang@mentorproof.demo",
+                "content": "Добрый день! Можем провести пробное собеседование на позицию Python-разработчика.",
+            },
+        ],
+    },
+    {
+        "topic": "UI/UX и дизайн интерфейса",
+        "messages": [
+            {
+                "sender": "dmitry.design@mentorproof.demo",
+                "content": "Привет! Посмотрел твой проект. Давай обсудим навигацию и структуру экранов.",
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": "Привет! Отлично, мне как раз нужна помощь с пользовательскими сценариями.",
+            },
+        ],
+    },
+]
+
+SEED_INVITATIONS = [
+    {
+        "sender": "alex.python@mentorproof.demo",
+        "recipient": "maria.math@mentorproof.demo",
+        "status": "pending",
+    },
+    {
+        "sender": "dmitry.design@mentorproof.demo",
+        "recipient": "ivan.data@mentorproof.demo",
+        "status": "pending",
+    },
+    {
+        "sender": "elena.lang@mentorproof.demo",
+        "recipient": "maria.math@mentorproof.demo",
+        "status": "accepted",
+    },
+    {
+        "sender": "ivan.data@mentorproof.demo",
+        "recipient": "elena.lang@mentorproof.demo",
+        "status": "rejected",
+    },
+    {
+        "sender": "maria.math@mentorproof.demo",
+        "recipient": "dmitry.design@mentorproof.demo",
+        "status": "cancelled",
+    },
+]
+
+SEED_SESSIONS = [
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "ivan.data@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Разработка REST API на FastAPI",
+        "status": "proposed",
+    },
+    {
+        "mentor": "maria.math@mentorproof.demo",
+        "student": "ivan.data@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Автоматизация математических вычислений",
+        "status": "agreed",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "elena.lang@mentorproof.demo",
+        "skill": "SQL",
+        "topic": "Основы SQL-запросов",
+        "status": "in_progress",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "dmitry.design@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Основы Python для автоматизации",
+        "status": "completed",
+    },
+    {
+        "mentor": "ivan.data@mentorproof.demo",
+        "student": "alex.python@mentorproof.demo",
+        "skill": "SQL",
+        "topic": "Оптимизация запросов PostgreSQL",
+        "status": "completed",
+    },
+    {
+        "mentor": "maria.math@mentorproof.demo",
+        "student": "dmitry.design@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Практика анализа данных",
+        "status": "under_review",
+    },
+    {
+        "mentor": "elena.lang@mentorproof.demo",
+        "student": "ivan.data@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Введение в программирование",
+        "status": "cancelled",
+    },
+]
+
+
+class SeedReview(TypedDict):
+    session_topic: str
+    comment: str
+    status: str
+    scores: dict[str, int]
+
+
+SEED_REVIEWS: list[SeedReview] = [
+    {
+        "session_topic": "Основы Python для автоматизации",
+        "comment": "Отличное занятие! Наставник подробно объяснил основы Python и помог разобраться с практическими задачами.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Оптимизация запросов PostgreSQL",
+        "comment": "Разобрали EXPLAIN ANALYZE, индексы и способы ускорения SQL-запросов. Очень полезно!",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 4,
+            "effectiveness": 5,
+        },
+    },
+]
+
+
+async def seed_reviews(
+    session: AsyncSession,
+    users_map: dict[str, User],
+    sessions_map: dict[str, Session],
+) -> None:
+    """Создать отзывы студентов и оценки по трём критериям без дубликатов."""
+    from app.models.review import Review
+    from app.models.review_score import ReviewScore
+
+    created_reviews = 0
+    created_scores = 0
+    expected_criteria = {"knowledge", "communication", "effectiveness"}
+
+    for item in SEED_REVIEWS:
+        learning_session = sessions_map[item["session_topic"]]
+
+        if learning_session.status != "completed":
+            raise ValueError(
+                f"Нельзя публиковать отзыв для сессии " f"со статусом {learning_session.status}"
+            )
+
+        if set(item["scores"]) != expected_criteria:
+            raise ValueError("Для отзыва обязательны все три критерия")
+
+        for value in item["scores"].values():
+            if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 5:
+                raise ValueError("Оценка должна быть целым числом от 1 до 5")
+
+        reviewer = next(
+            user for user in users_map.values() if user.id == learning_session.student_id
+        )
+        reviewee = next(
+            user for user in users_map.values() if user.id == learning_session.mentor_id
+        )
+
+        if reviewer.id == reviewee.id:
+            raise ValueError("Нельзя создать отзыв самому себе")
+
+        stmt = select(Review).where(Review.session_id == learning_session.id)
+        result = await session.execute(stmt)
+        review = result.scalar_one_or_none()
+
+        if review is None:
+            review = Review(
+                session_id=learning_session.id,
+                reviewer_id=reviewer.id,
+                reviewee_id=reviewee.id,
+                comment=item["comment"],
+                status=item["status"],
+            )
+            session.add(review)
+            await session.flush()
+            created_reviews += 1
+            print(f"Отзыв создан: {item['session_topic']}")
+        else:
+            if review.reviewer_id != reviewer.id or review.reviewee_id != reviewee.id:
+                raise ValueError("У существующего отзыва неверные участники")
+            print(f"Отзыв уже существует: {item['session_topic']}")
+
+        for criterion_code, value in item["scores"].items():
+            score_stmt = select(ReviewScore).where(
+                ReviewScore.review_id == review.id,
+                ReviewScore.criterion_code == criterion_code,
+            )
+            score_result = await session.execute(score_stmt)
+            existing_score = score_result.scalar_one_or_none()
+
+            if existing_score is not None:
+                continue
+
+            session.add(
+                ReviewScore(
+                    review_id=review.id,
+                    criterion_code=criterion_code,
+                    value=value,
+                )
+            )
+            await session.flush()
+            created_scores += 1
+
+    print("-" * 50)
+    print(f"Отзывы готовы. Создано отзывов: {created_reviews}, " f"оценок: {created_scores}.")
 
 
 async def seed_categories_and_skills(
@@ -593,14 +882,318 @@ async def seed_comments(
     return comments_by_key
 
 
+async def seed_conversations(
+    session: AsyncSession,
+    users_map: dict[str, User],
+) -> dict[str, Conversation]:
+    """Создать демонстрационные личные диалоги без дубликатов."""
+    from sqlalchemy import and_, or_
+
+    from app.models.conversation import Conversation
+
+    conversations_map: dict[str, Conversation] = {}
+    created_count = 0
+
+    for item in SEED_CONVERSATIONS:
+        user1 = users_map[item["user1"]]
+        user2 = users_map[item["user2"]]
+
+        if user1.id == user2.id:
+            raise ValueError("Нельзя создать диалог пользователя с самим собой")
+
+        stmt = select(Conversation).where(
+            or_(
+                and_(
+                    Conversation.user1_id == user1.id,
+                    Conversation.user2_id == user2.id,
+                ),
+                and_(
+                    Conversation.user1_id == user2.id,
+                    Conversation.user2_id == user1.id,
+                ),
+            )
+        )
+
+        result = await session.execute(stmt)
+        conversation = result.scalar_one_or_none()
+
+        if conversation is None:
+            conversation = Conversation(
+                user1_id=user1.id,
+                user2_id=user2.id,
+            )
+            session.add(conversation)
+            await session.flush()
+            created_count += 1
+            print(f"Диалог создан: {item['topic']}")
+        else:
+            print(f"Диалог уже существует: {item['topic']}")
+
+        conversations_map[item["topic"]] = conversation
+
+    print("-" * 50)
+    print(f"Диалоги готовы. Создано: {created_count}.")
+    return conversations_map
+
+
+async def seed_messages(
+    session: AsyncSession,
+    users_map: dict[str, User],
+    conversations_map: dict[str, Conversation],
+) -> None:
+    """Добавить историю сообщений в демонстрационные диалоги."""
+    from app.models.message import Message
+
+    created_count = 0
+
+    for item in SEED_MESSAGES:
+        conversation = conversations_map[item["topic"]]
+
+        for message_data in item["messages"]:
+            sender = users_map[message_data["sender"]]
+            content = message_data["content"]
+
+            stmt = select(Message).where(
+                Message.conversation_id == conversation.id,
+                Message.sender_id == sender.id,
+                Message.content == content,
+            )
+            result = await session.execute(stmt)
+            existing_message = result.scalar_one_or_none()
+
+            if existing_message is not None:
+                continue
+
+            message = Message(
+                conversation_id=conversation.id,
+                sender_id=sender.id,
+                content=content,
+            )
+            session.add(message)
+            await session.flush()
+            created_count += 1
+
+    print("-" * 50)
+    print(f"Личные сообщения готовы. Создано: {created_count}.")
+
+
+async def seed_invitations(
+    session: AsyncSession,
+    users_map: dict[str, User],
+) -> None:
+    """Добавить демонстрационные приглашения в личные диалоги."""
+    from app.models.invitation import ConversationInvitation
+
+    created_count = 0
+
+    for item in SEED_INVITATIONS:
+        sender = users_map[item["sender"]]
+        recipient = users_map[item["recipient"]]
+
+        stmt = select(ConversationInvitation).where(
+            ConversationInvitation.sender_id == sender.id,
+            ConversationInvitation.recipient_id == recipient.id,
+            ConversationInvitation.status == item["status"],
+        )
+        result = await session.execute(stmt)
+        existing = result.scalar_one_or_none()
+
+        if existing is not None:
+            print(f"Приглашение уже существует: {item['status']}")
+            continue
+
+        invitation = ConversationInvitation(
+            sender_id=sender.id,
+            recipient_id=recipient.id,
+            status=item["status"],
+        )
+        session.add(invitation)
+        await session.flush()
+        created_count += 1
+        print(f"Приглашение создано: {item['status']}")
+
+    print("-" * 50)
+    print(f"Приглашения готовы. Создано: {created_count}.")
+
+
+async def seed_sessions(
+    session: AsyncSession,
+    users_map: dict[str, User],
+    skills_map: dict[str, SkillTag],
+) -> dict[str, Session]:
+    """Создать демонстрационные учебные сессии без дубликатов."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.session import Session
+
+    created_count = 0
+    sessions_map: dict[str, Session] = {}
+
+    for item in SEED_SESSIONS:
+        mentor = users_map[item["mentor"]]
+        student = users_map[item["student"]]
+        skill = skills_map[item["skill"]]
+
+        if mentor.id == student.id:
+            raise ValueError("Наставник и студент должны быть разными")
+
+        stmt = select(Session).where(
+            Session.mentor_id == mentor.id,
+            Session.student_id == student.id,
+            Session.skill_tag_id == skill.id,
+            Session.topic == item["topic"],
+        )
+        result = await session.execute(stmt)
+        existing = result.scalars().first()
+
+        if existing is not None:
+            sessions_map[item["topic"]] = existing
+            print(f"Сессия уже существует: {item['topic']}")
+            continue
+
+        status = item["status"]
+        started_at = None
+        ended_at = None
+
+        if status in ("in_progress", "completed", "under_review"):
+            started_at = datetime.now(timezone.utc) - timedelta(days=7)
+
+        if status in ("completed", "under_review"):
+            if started_at is None:
+                raise ValueError("Для завершённой сессии необходима дата начала")
+            ended_at = started_at + timedelta(hours=1)
+
+        new_session = Session(
+            mentor_id=mentor.id,
+            student_id=student.id,
+            skill_tag_id=skill.id,
+            topic=item["topic"],
+            status=status,
+            started_at=started_at,
+            ended_at=ended_at,
+        )
+
+        session.add(new_session)
+        await session.flush()
+
+        sessions_map[item["topic"]] = new_session
+        created_count += 1
+        print(f"Сессия создана: {item['topic']} ({status})")
+
+    print("-" * 50)
+    print(f"Учебные сессии готовы. Создано: {created_count}.")
+    return sessions_map
+
+
 async def seed_all(session: AsyncSession) -> None:
     """Полностью наполнить базу начальными данными и зафиксировать транзакцию."""
     categories_map, skills_map = await seed_categories_and_skills(session)
     users_map = await seed_users(session)
     posts_map = await seed_posts(session, users_map, categories_map, skills_map)
     await seed_comments(session, posts_map, users_map)
+    conversations_map = await seed_conversations(session, users_map)
+    await seed_messages(session, users_map, conversations_map)
+    await seed_invitations(session, users_map)
+    sessions_map = await seed_sessions(session, users_map, skills_map)
+    await seed_reviews(session, users_map, sessions_map)
     await session.commit()
     print("Инициализация всех начальных данных завершена успешно.")
+
+
+async def seed_reputation_metrics() -> None:
+    """Начислить Karma и пересчитать показатели демонстрационных пользователей."""
+    from app.core.config import settings
+    from app.core.database import AsyncSessionLocal
+    from app.models.comment import Comment
+    from app.models.hub_post import HubPost
+    from app.models.skill_tag import SkillTag
+    from app.models.user import User
+    from app.repositories.metric_repository import metric_repository
+
+    async with AsyncSessionLocal() as session:
+        # Karma за демонстрационные публикации.
+        for item in SEED_POSTS:
+            stmt = (
+                select(HubPost.id, User.id)
+                .join(User, User.id == HubPost.author_id)
+                .where(
+                    User.email == item["author_email"],
+                    HubPost.title == item["title"],
+                )
+            )
+            row = (await session.execute(stmt)).one_or_none()
+            if row is None:
+                raise ValueError(f"Не найдена публикация: {item['title']}")
+
+            post_id, author_id = row
+            await metric_repository.record_karma_event(
+                user_id=author_id,
+                event_type="POST_CREATED",
+                points=settings.KARMA_POST_CREATED,
+                source_type="post",
+                source_id=post_id,
+                idempotency_key=f"post:{post_id}",
+            )
+
+        # Karma за демонстрационные комментарии.
+        for comment_item in SEED_COMMENTS:
+            if not all(
+                comment_item.get(key) is not None
+                for key in ("post_title", "author_email", "content")
+            ):
+                continue
+
+            stmt = (
+                select(Comment.id, User.id)
+                .join(User, User.id == Comment.author_id)
+                .join(HubPost, HubPost.id == Comment.post_id)
+                .where(
+                    User.email == comment_item["author_email"],
+                    HubPost.title == comment_item["post_title"],
+                    Comment.content == comment_item["content"],
+                )
+            )
+            row = (await session.execute(stmt)).one_or_none()
+            if row is None:
+                raise ValueError(f"Не найден комментарий: {comment_item['key']}")
+
+            comment_id, author_id = row
+            await metric_repository.record_karma_event(
+                user_id=author_id,
+                event_type="COMMENT_CREATED",
+                points=settings.KARMA_COMMENT_CREATED,
+                source_type="comment",
+                source_id=comment_id,
+                idempotency_key=f"comment:{comment_id}",
+            )
+
+        # Hard Skills и Soft Skills для демонстрационных наставников.
+        mentor_ids = set()
+        mentor_skill_pairs = set()
+
+        for item in SEED_SESSIONS:
+            stmt = (
+                select(User.id, SkillTag.id)
+                .select_from(User)
+                .join(SkillTag, SkillTag.name == item["skill"])
+                .where(User.email == item["mentor"])
+            )
+            row = (await session.execute(stmt)).one_or_none()
+            if row is None:
+                raise ValueError(f"Не найден наставник или навык: {item['topic']}")
+
+            mentor_id, skill_id = row
+            mentor_ids.add(mentor_id)
+            mentor_skill_pairs.add((mentor_id, skill_id))
+
+    # Все функции репозитория открывают собственные транзакции.
+    for mentor_id, skill_id in mentor_skill_pairs:
+        await metric_repository.recalculate_hard_skill(mentor_id, skill_id)
+
+    for mentor_id in mentor_ids:
+        await metric_repository.recalculate_soft_skill(mentor_id)
+
+    print("Показатели Hard Skills, Soft Skills и Karma обновлены.")
 
 
 async def main() -> None:
@@ -613,6 +1206,8 @@ async def main() -> None:
     print("Начало наполнения базы данных начальными данными (Seed Data)...")
     async with AsyncSessionLocal() as session:
         await seed_all(session)
+
+    await seed_reputation_metrics()
 
 
 if __name__ == "__main__":
