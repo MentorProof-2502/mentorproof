@@ -593,7 +593,7 @@ async def seed_reviews(
 
         if learning_session.status != "completed":
             raise ValueError(
-                f"Нельзя публиковать отзыв для сессии " f"со статусом {learning_session.status}"
+                f"Нельзя публиковать отзыв для сессии со статусом {learning_session.status}"
             )
 
         if set(item["scores"]) != expected_criteria:
@@ -656,7 +656,7 @@ async def seed_reviews(
             created_scores += 1
 
     print("-" * 50)
-    print(f"Отзывы готовы. Создано отзывов: {created_reviews}, " f"оценок: {created_scores}.")
+    print(f"Отзывы готовы. Создано отзывов: {created_reviews}, оценок: {created_scores}.")
 
 
 async def seed_categories_and_skills(
