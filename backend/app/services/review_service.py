@@ -1,0 +1,150 @@
+"""Бизнес-логика отзывов об учебных сессиях."""
+
+from uuid import UUID
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.repositories.review_repository import review_repository
+from app.repositories.user_repository import UserRecord
+from app.schemas.review import ReviewCreateRequest
+from app.services import metric_service
+
+
+def _review_data(review, session) -> dict:
+    """Преобразует отзыв и оценки в формат API."""
+    scores = {score.criterion_code: score.value for score in review.scores}
+
+    return {
+        "id": review.id,
+        "sessionId": review.session_id,
+        "authorId": review.reviewer_id,
+        "recipientId": review.reviewee_id,
+        "skillId": session.skill_tag_id,
+        "scores": {
+            "knowledge": scores["knowledge"],
+            "communication": scores["communication"],
+            "effectiveness": scores["effectiveness"],
+        },
+        "comment": review.comment,
+        "createdAt": review.created_at,
+    }
+
+
+async def create_review(
+    session_id: UUID,
+    data: ReviewCreateRequest,
+    current_user: UserRecord,
+    db: AsyncSession,
+) -> dict:
+    """Создаёт отзыв студента о завершённом занятии."""
+
+    session = await review_repository.get_session(session_id, db)
+
+    if session is None:
+        raise AppError(404, "SESSION_NOT_FOUND", "Учебная сессия не найдена")
+
+    if session.student_id != current_user.id:
+        raise AppError(
+            403,
+            "REVIEW_ACCESS_DENIED",
+            "Оставить отзыв может только студент этого занятия",
+        )
+
+    if session.status != "completed":
+        raise AppError(
+            422,
+            "SESSION_NOT_COMPLETED",
+            "Оставить отзыв можно только после завершения занятия",
+        )
+
+    existing = await review_repository.get_by_session_id(session_id, db)
+    if existing is not None:
+        raise AppError(
+            409,
+            "REVIEW_ALREADY_EXISTS",
+            "Для этого занятия отзыв уже оставлен",
+        )
+
+    scores = {
+        "knowledge": data.knowledgeScore,
+        "communication": data.communicationScore,
+        "effectiveness": data.effectivenessScore,
+    }
+
+    try:
+        review = await review_repository.create(
+            session_id=session_id,
+            reviewer_id=current_user.id,
+            reviewee_id=session.mentor_id,
+            comment=data.comment,
+            scores=scores,
+            db=db,
+        )
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise AppError(
+            409,
+            "REVIEW_ALREADY_EXISTS",
+            "Для этого занятия отзыв уже оставлен",
+        ) from exc
+
+    await metric_service.recalculate_mentor_metrics(
+        session.mentor_id,
+        session.skill_tag_id,
+    )
+
+    return _review_data(review, session)
+
+
+async def get_session_review(
+    session_id: UUID,
+    db: AsyncSession,
+) -> dict:
+    """Возвращает отзыв по учебной сессии."""
+
+    session = await review_repository.get_session(session_id, db)
+    if session is None:
+        raise AppError(404, "SESSION_NOT_FOUND", "Учебная сессия не найдена")
+
+    review = await review_repository.get_by_session_id(session_id, db)
+    if review is None or review.status != "published":
+        raise AppError(404, "REVIEW_NOT_FOUND", "Отзыв не найден")
+
+    return _review_data(review, session)
+
+
+async def get_review(
+    review_id: UUID,
+    db: AsyncSession,
+) -> dict:
+    """Возвращает опубликованный отзыв по его идентификатору."""
+
+    review = await review_repository.get_by_id(review_id, db)
+    if review is None or review.status != "published":
+        raise AppError(404, "REVIEW_NOT_FOUND", "Отзыв не найден")
+
+    session = await review_repository.get_session(review.session_id, db)
+    if session is None:
+        raise AppError(404, "SESSION_NOT_FOUND", "Учебная сессия не найдена")
+
+    return _review_data(review, session)
+
+
+async def list_user_reviews(
+    user_id: UUID,
+    db: AsyncSession,
+) -> dict:
+    """Возвращает опубликованные отзывы о пользователе."""
+
+    reviews = await review_repository.list_by_reviewee_id(user_id, db)
+    items = []
+
+    for review in reviews:
+        session = await review_repository.get_session(review.session_id, db)
+        if session is not None:
+            items.append(_review_data(review, session))
+
+    return {"items": items}
