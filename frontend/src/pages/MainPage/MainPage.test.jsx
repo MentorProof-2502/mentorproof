@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import AuthContext from "../../context/AuthContext.jsx";
 import MainPage from "./MainPage.jsx";
 
 const categories = [
@@ -101,11 +102,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderMainPage() {
+function renderMainPage(authValue = null) {
   installApiMock();
   render(
     <MemoryRouter>
-      <MainPage />
+      <AuthContext.Provider value={authValue}>
+        <MainPage />
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -170,6 +173,15 @@ describe("MainPage", () => {
       "href",
       "/register",
     );
+  });
+
+  it("не показывает гостевые действия во время восстановления авторизации", async () => {
+    renderMainPage({ isLoading: true, user: null, isAuthenticated: true });
+
+    expect(await screen.findByText("Проверяем вход…", { selector: "[role='status']" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Войти" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Зарегистрироваться" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Проверяем вход…" })).toBeDisabled();
   });
 
   it("подгружает следующую страницу ленты по cursor", async () => {

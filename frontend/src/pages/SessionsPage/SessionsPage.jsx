@@ -45,6 +45,14 @@ function SessionsPage() {
   const [usesMockSessions, setUsesMockSessions] = useState(false);
   const mockSessionUpdates = useRef({});
 
+  async function handleLogout() {
+    try {
+      await auth?.logout?.();
+    } finally {
+      navigate("/about");
+    }
+  }
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -139,7 +147,7 @@ function SessionsPage() {
 
   return (
     <div className="sessions-page">
-      <SiteHeader user={user} />
+      <SiteHeader user={user} onLogout={handleLogout} />
       <div className="sessions-layout">
         <WorkspaceSidebar activeItem="Мои занятия" />
         <main className="sessions-main">

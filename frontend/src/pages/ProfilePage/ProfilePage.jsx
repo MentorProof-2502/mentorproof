@@ -315,6 +315,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
               ? { displayName: headerUser.displayName, avatarUrl: headerUser.avatarUrl }
               : null
           }
+          onLogout={headerUser ? handleLogout : undefined}
         />
 
         <div
@@ -377,9 +378,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                       onClick={() => setIsEditing(true)}
                     >
                       <span aria-hidden="true">✎</span> Редактировать профиль
-                    </button>
-                    <button className="edit-profile-button" type="button" onClick={handleLogout}>
-                      Выйти
                     </button>
                   </div>
                 ) : (

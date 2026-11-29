@@ -10,9 +10,6 @@ function PostCard({ post, onContact }) {
           <Link to={`/users/${post.authorId}`}>{post.author}</Link>
           <span>{post.time}</span>
         </div>
-        <button className="more-button" type="button" aria-label={`Меню публикации ${post.title}`}>
-          <span /> <span /> <span />
-        </button>
       </div>
 
       <div className="post-tags">
