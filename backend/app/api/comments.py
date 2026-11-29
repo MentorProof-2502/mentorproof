@@ -12,6 +12,7 @@ from app.schemas.comment import (
     CommentCreateRequest,
     CommentListResponse,
     CommentResponse,
+    CommentUpdateRequest,
 )
 from app.schemas.reaction import ReactionResponse
 from app.services import comment_service, reaction_service
@@ -38,6 +39,17 @@ async def create_comment(
 ):
     """Добавить комментарий или ответ (parentId). Автор берётся из токена."""
     return await comment_service.create_comment(postId, data, current_user, db)
+
+
+@router.patch("/comments/{commentId}", response_model=CommentResponse)
+async def update_comment(
+    commentId: UUID,
+    data: CommentUpdateRequest,
+    current_user: UserRecord = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Изменить свой комментарий."""
+    return await comment_service.update_comment(commentId, data, current_user, db)
 
 
 @router.delete("/comments/{commentId}", status_code=204)

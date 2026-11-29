@@ -14,7 +14,7 @@ class ReviewCreateRequest(BaseModel):
     knowledgeScore: int = Field(ge=1, le=5)
     communicationScore: int = Field(ge=1, le=5)
     effectivenessScore: int = Field(ge=1, le=5)
-    comment: str | None = None
+    comment: str | None = Field(default=None, max_length=2000)
 
 
 class ReviewScoresResponse(BaseModel):

@@ -11,6 +11,8 @@ from app.schemas.catalog import (
     SkillListResponse,
     SkillResponse,
 )
+from app.schemas.post import PostListResponse
+from app.services import post_service
 from app.services.catalog_service import (
     get_categories,
     get_category_by_id,
@@ -34,6 +36,31 @@ async def read_categories(db: AsyncSession = Depends(get_db)):
 async def read_category(categoryId: UUID, db: AsyncSession = Depends(get_db)):
     """Получить категорию по идентификатору."""
     return await get_category_by_id(categoryId, db)
+
+
+@router.get(
+    "/categories/{categoryId}/posts",
+    response_model=PostListResponse,
+)
+async def read_category_posts(
+    categoryId: UUID,
+    skillId: UUID | None = Query(default=None),
+    authorId: UUID | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: UUID | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Публикации выбранной категории (хаба) с фильтрами и пагинацией."""
+    return await post_service.list_category_posts(
+        category_id=categoryId,
+        skill_id=skillId,
+        author_id=authorId,
+        search=search,
+        limit=limit,
+        cursor=cursor,
+        db=db,
+    )
 
 
 @router.get("/skills", response_model=SkillListResponse)

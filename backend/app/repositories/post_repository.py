@@ -1,8 +1,9 @@
 """PostgreSQL-репозиторий публикаций."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.comment import Comment
@@ -34,6 +35,44 @@ class PostgresPostRepository:
 
     async def get_by_id(self, post_id: UUID, session: AsyncSession) -> HubPost | None:
         return await session.get(HubPost, post_id)
+
+    async def update_post(
+        self,
+        post: HubPost,
+        updates: dict[str, str | UUID | None],
+        session: AsyncSession,
+    ) -> HubPost:
+        field_mapping = {
+            "title": "title",
+            "content": "content",
+            "skillId": "skill_id",
+        }
+        for field, value in updates.items():
+            if field in field_mapping:
+                setattr(post, field_mapping[field], value)
+        post.updated_at = datetime.now(UTC)
+        await session.flush()
+        return post
+
+    async def mark_deleted(
+        self,
+        post_id: UUID,
+        author_id: UUID,
+        session: AsyncSession,
+    ) -> bool:
+        query = (
+            update(HubPost)
+            .where(
+                HubPost.id == post_id,
+                HubPost.author_id == author_id,
+                HubPost.status == "published",
+            )
+            .values(status="deleted", updated_at=datetime.now(UTC))
+            .returning(HubPost.id)
+        )
+        deleted_id = await session.scalar(query)
+        await session.flush()
+        return deleted_id is not None
 
     async def count_comments_by_post_ids(
         self,

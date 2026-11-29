@@ -10,7 +10,7 @@ from app.repositories.comment_repository import comment_repository
 from app.repositories.post_repository import post_repository
 from app.repositories.reaction_repository import reaction_repository
 from app.repositories.user_repository import UserRecord, user_repository
-from app.schemas.comment import CommentCreateRequest
+from app.schemas.comment import CommentCreateRequest, CommentUpdateRequest
 from app.services import metric_service
 
 
@@ -104,3 +104,29 @@ async def delete_comment(
     if not await comment_repository.mark_deleted(comment_id, current_user.id, session=db):
         raise AppError(404, "COMMENT_NOT_FOUND", "Комментарий не найден")
     await db.commit()
+
+
+async def update_comment(
+    comment_id: UUID,
+    data: CommentUpdateRequest,
+    current_user: UserRecord,
+    db: AsyncSession,
+) -> dict:
+    comment = await comment_repository.get_by_id(comment_id, session=db)
+    if comment is None or comment.status != "published":
+        raise AppError(404, "COMMENT_NOT_FOUND", "Комментарий не найден")
+    if comment.author_id != current_user.id:
+        raise AppError(403, "FORBIDDEN", "Можно редактировать только свои комментарии")
+
+    comment = await comment_repository.update_content(comment, data.content, session=db)
+    reaction_counts = await reaction_repository.count_by_comment_ids({comment.id}, session=db)
+    await db.commit()
+    return {
+        "id": comment.id,
+        "postId": comment.post_id,
+        "authorId": comment.author_id,
+        "parentId": comment.parent_id,
+        "content": comment.content,
+        "reactionsCount": reaction_counts.get(comment.id, 0),
+        "createdAt": comment.created_at,
+    }

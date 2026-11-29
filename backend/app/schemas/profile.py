@@ -19,9 +19,10 @@ class ProfileUpdateRequest(BaseModel):
     @field_validator("avatarUrl")
     @classmethod
     def validate_avatar_url(cls, value: str | None) -> str | None:
-        if value is not None and value != "":
-            if not (value.startswith("http://") or value.startswith("https://")):
-                raise ValueError("Ссылка на аватар должна начинаться с http:// или https://")
+        if value is None or value == "":
+            return None
+        if not (value.startswith("http://") or value.startswith("https://")):
+            raise ValueError("Ссылка на аватар должна начинаться с http:// или https://")
         return value
 
 

@@ -18,6 +18,7 @@ from app.schemas.session import (
     SessionCreate,
     SessionDisputeRequest,
     SessionListResponse,
+    SessionPageResponse,
     SessionParticipantResponse,
     SessionResponse,
     SessionRoleFilter,
@@ -147,18 +148,24 @@ async def list_sessions(
     limit: int,
     offset: int,
     db: AsyncSession,
+    cursor: UUID | None = None,
 ) -> SessionListResponse:
     """Возвращает список учебных сессий текущего пользователя."""
-    sessions, total = await session_repository.list_user_sessions(
-        user_id=current_user.id,
-        role=role,
-        status=status,
-        limit=limit,
-        offset=offset,
-        db=db,
-    )
+    try:
+        sessions, total, next_cursor = await session_repository.list_user_sessions(
+            user_id=current_user.id,
+            role=role,
+            status=status,
+            limit=limit,
+            offset=offset,
+            cursor=cursor,
+            db=db,
+        )
+    except ValueError as exc:
+        raise AppError(400, "INVALID_CURSOR", "Передан некорректный курсор") from exc
     return SessionListResponse(
         items=[_format_session(item) for item in sessions],
+        page=SessionPageResponse(limit=limit, nextCursor=next_cursor),
         total=total,
         limit=limit,
         offset=offset,

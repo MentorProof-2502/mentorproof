@@ -47,6 +47,7 @@ async def list_sessions(
     status: SessionStatus | None = None,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    cursor: UUID | None = None,
     current_user: UserRecord = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -57,6 +58,7 @@ async def list_sessions(
         limit,
         offset,
         db,
+        cursor=cursor,
     )
 
 

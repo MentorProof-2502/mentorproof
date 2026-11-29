@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -13,6 +13,7 @@ from app.schemas.post import (
     PostDetailResponse,
     PostListResponse,
     PostResponse,
+    PostUpdateRequest,
 )
 from app.services import post_service
 
@@ -55,3 +56,25 @@ async def create_post(
 async def read_post(postId: UUID, db: AsyncSession = Depends(get_db)):
     """Получить публикацию с тегами и данными автора."""
     return await post_service.get_post(postId, db)
+
+
+@router.patch("/{postId}", response_model=PostResponse)
+async def update_post(
+    postId: UUID,
+    data: PostUpdateRequest,
+    current_user: UserRecord = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Изменить свою публикацию."""
+    return await post_service.update_post(postId, data, current_user, db)
+
+
+@router.delete("/{postId}", status_code=204)
+async def delete_post(
+    postId: UUID,
+    current_user: UserRecord = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Удалить свою публикацию."""
+    await post_service.delete_post(postId, current_user, db)
+    return Response(status_code=204)

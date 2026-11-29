@@ -86,10 +86,18 @@ class SessionResponse(BaseModel):
     createdAt: datetime
 
 
+class SessionPageResponse(BaseModel):
+    """Информация о курсорной пагинации списка сессий."""
+
+    limit: int
+    nextCursor: str | None = None
+
+
 class SessionListResponse(BaseModel):
     """Список учебных сессий пользователя."""
 
     items: list[SessionResponse]
+    page: SessionPageResponse
     total: int
     limit: int
     offset: int

@@ -1,5 +1,6 @@
 """PostgreSQL-репозиторий комментариев."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -29,6 +30,17 @@ class PostgresCommentRepository:
 
     async def get_by_id(self, comment_id: UUID, session: AsyncSession) -> Comment | None:
         return await session.get(Comment, comment_id)
+
+    async def update_content(
+        self,
+        comment: Comment,
+        content: str,
+        session: AsyncSession,
+    ) -> Comment:
+        comment.content = content
+        comment.updated_at = datetime.now(UTC)
+        await session.flush()
+        return comment
 
     async def list_by_post(self, post_id: UUID, session: AsyncSession) -> list[Comment]:
         """Живые комментарии и их удалённые предки в хронологическом порядке."""

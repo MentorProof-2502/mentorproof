@@ -1,5 +1,6 @@
 """Application entry point."""
 
+import logging
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
@@ -17,11 +18,13 @@ from app.api.health import router as health_router
 from app.api.metrics import router as metrics_router
 from app.api.posts import router as posts_router
 from app.api.profile import router as profile_router
-from app.api.sessions import router as sessions_router
 from app.api.reviews import router as reviews_router
+from app.api.sessions import router as sessions_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.errors import AppError
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -48,6 +51,7 @@ def _error_response(
     code: str,
     message: str,
     details: list,
+    request_id: str | None = None,
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -56,7 +60,7 @@ def _error_response(
                 "code": code,
                 "message": message,
                 "details": details,
-                "requestId": uuid4().hex[:8],
+                "requestId": request_id or uuid4().hex[:8],
             }
         },
     )
@@ -105,11 +109,19 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = uuid4().hex[:8]
+    logger.exception(
+        "Unhandled exception requestId=%s method=%s path=%s",
+        request_id,
+        request.method,
+        request.url.path,
+    )
     return _error_response(
         500,
         "INTERNAL_SERVER_ERROR",
         "Внутренняя ошибка сервера",
         [],
+        request_id=request_id,
     )
 
 
