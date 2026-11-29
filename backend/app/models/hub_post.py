@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, desc, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -18,7 +18,21 @@ class HubPost(TimestampMixin, Base):
     """Модель публикации в тематическом хабе MentorProof."""
 
     __tablename__ = "hub_posts"
-    __table_args__ = (Index("ix_hub_posts_category_id_created_at", "category_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_hub_posts_category_id_created_at", "category_id", "created_at"),
+        Index(
+            "ix_hub_posts_published_feed",
+            desc("created_at"),
+            desc("id"),
+            postgresql_where=text("status = 'published'"),
+        ),
+        CheckConstraint(
+            "status IN ('published', 'hidden', 'deleted', 'under_review')",
+            name="ck_hub_posts_valid_status",
+        ),
+        CheckConstraint("length(trim(title)) > 0", name="ck_hub_posts_title_not_blank"),
+        CheckConstraint("length(trim(content)) > 0", name="ck_hub_posts_content_not_blank"),
+    )
 
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),

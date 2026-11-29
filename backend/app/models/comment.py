@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -16,7 +16,15 @@ class Comment(TimestampMixin, Base):
     """Модель комментария к публикации в хабе MentorProof."""
 
     __tablename__ = "comments"
-    __table_args__ = (Index("ix_comments_post_id_created_at", "post_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_comments_post_id_created_at", "post_id", "created_at"),
+        CheckConstraint(
+            "status IN ('published', 'hidden', 'deleted', 'under_review')",
+            name="ck_comments_valid_status",
+        ),
+        CheckConstraint("length(trim(content)) > 0", name="ck_comments_content_not_blank"),
+        CheckConstraint("parent_id IS NULL OR parent_id <> id", name="ck_comments_no_self_parent"),
+    )
 
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),

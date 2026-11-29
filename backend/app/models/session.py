@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -76,6 +76,13 @@ class Session(Base):
         nullable=True,
     )
 
+    completed_by_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     dispute_reason: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
@@ -130,5 +137,14 @@ class Session(Base):
             "status IN ('proposed', 'agreed', 'in_progress', "
             "'completed', 'under_review', 'cancelled', 'rejected')",
             name="ck_sessions_valid_status",
+        ),
+        CheckConstraint(
+            "started_at IS NULL OR ended_at IS NULL OR ended_at >= started_at",
+            name="ck_sessions_valid_time_range",
+        ),
+        Index(
+            "ix_sessions_status_created_at",
+            "status",
+            "created_at",
         ),
     )

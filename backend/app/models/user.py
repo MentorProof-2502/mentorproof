@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import String
+from sqlalchemy import CheckConstraint, Index, String, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -70,4 +70,20 @@ class User(TimestampMixin, Base):
         back_populates="author",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('user', 'expert', 'moderator', 'admin')",
+            name="ck_users_valid_role",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'restricted', 'suspended', 'deleted')",
+            name="ck_users_valid_status",
+        ),
+        Index(
+            "uq_users_email_lower",
+            func.lower(email),
+            unique=True,
+        ),
     )

@@ -23,6 +23,10 @@ class UserMetric(Base):
             "global_karma >= 0",
             name="ck_user_metrics_global_karma_non_negative",
         ),
+        CheckConstraint(
+            "soft_skill_score IS NULL OR (soft_skill_score >= 1 AND soft_skill_score <= 5)",
+            name="ck_user_metrics_soft_skill_range",
+        ),
     )
 
     user_id: Mapped[UUID] = mapped_column(

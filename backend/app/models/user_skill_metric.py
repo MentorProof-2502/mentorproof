@@ -32,6 +32,10 @@ class UserSkillMetric(Base):
             "unique_students_count >= 0",
             name="ck_user_skill_metrics_unique_students_non_negative",
         ),
+        CheckConstraint(
+            "hard_skill_score IS NULL OR (hard_skill_score >= 1 AND hard_skill_score <= 5)",
+            name="ck_user_skill_metrics_hard_skill_range",
+        ),
     )
 
     user_id: Mapped[UUID] = mapped_column(
