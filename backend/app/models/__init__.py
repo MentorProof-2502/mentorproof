@@ -11,6 +11,7 @@ from app.models.profile import Profile
 from app.models.reaction import Reaction
 from app.models.review import Review
 from app.models.review_score import ReviewScore
+from app.models.revoked_token import RevokedToken
 from app.models.session import Session
 from app.models.skill_tag import SkillTag
 from app.models.user import User
@@ -29,6 +30,7 @@ __all__ = [
     "Reaction",
     "Review",
     "ReviewScore",
+    "RevokedToken",
     "Session",
     "SkillTag",
     "User",
