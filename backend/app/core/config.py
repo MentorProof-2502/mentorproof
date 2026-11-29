@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -6,6 +7,7 @@ from sqlalchemy.engine import URL, make_url
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _PROJECT_ROOT = _BACKEND_DIR.parent
+_DEFAULT_DEV_SECRET_KEY = "mentorproof-dev-secret-key-change-in-production"
 
 
 class Settings(BaseSettings):
@@ -15,10 +17,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    APP_ENV: Literal["dev", "test", "prod"] = "dev"
+    DEBUG: bool = False
+
     SECRET_KEY: str = Field(
-        default="mentorproof-dev-secret-key-change-in-production",
+        default=_DEFAULT_DEV_SECRET_KEY,
         validation_alias=AliasChoices("SECRET_KEY", "JWT_SECRET_KEY"),
-        min_length=8,
+        min_length=32,
     )
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, ge=1)
@@ -51,7 +56,11 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
 
     @model_validator(mode="after")
-    def validate_db_config(self) -> "Settings":
+    def validate_config(self) -> "Settings":
+        if self.APP_ENV not in ("dev", "test") and self.SECRET_KEY == _DEFAULT_DEV_SECRET_KEY:
+            raise ValueError(
+                "В окружении prod необходимо задать собственный SECRET_KEY длиной >= 32 символов."
+            )
         if not self.DATABASE_URL and not all(
             [self.POSTGRES_USER, self.POSTGRES_PASSWORD, self.POSTGRES_DB]
         ):

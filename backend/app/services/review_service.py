@@ -15,6 +15,13 @@ from app.services import metric_service
 def _review_data(review, session) -> dict:
     """Преобразует отзыв и оценки в формат API."""
     scores = {score.criterion_code: score.value for score in review.scores}
+    required = ("knowledge", "communication", "effectiveness")
+    if any(code not in scores for code in required):
+        raise AppError(
+            500,
+            "INCOMPLETE_REVIEW_SCORES",
+            "В отзыве отсутствуют обязательные оценки",
+        )
 
     return {
         "id": review.id,
@@ -82,6 +89,11 @@ async def create_review(
             scores=scores,
             db=db,
         )
+        await metric_service.recalculate_mentor_metrics(
+            session.mentor_id,
+            session.skill_tag_id,
+            db,
+        )
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -90,11 +102,6 @@ async def create_review(
             "REVIEW_ALREADY_EXISTS",
             "Для этого занятия отзыв уже оставлен",
         ) from exc
-
-    await metric_service.recalculate_mentor_metrics(
-        session.mentor_id,
-        session.skill_tag_id,
-    )
 
     return _review_data(review, session)
 
@@ -140,11 +147,8 @@ async def list_user_reviews(
     """Возвращает опубликованные отзывы о пользователе."""
 
     reviews = await review_repository.list_by_reviewee_id(user_id, db)
-    items = []
-
-    for review in reviews:
-        session = await review_repository.get_session(review.session_id, db)
-        if session is not None:
-            items.append(_review_data(review, session))
+    items = [
+        _review_data(review, review.session) for review in reviews if review.session is not None
+    ]
 
     return {"items": items}

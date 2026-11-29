@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -57,4 +57,11 @@ class SkillTag(TimestampMixin, Base):
     posts: Mapped[list["HubPost"]] = relationship(
         "HubPost",
         back_populates="skill",
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'hidden')",
+            name="ck_skill_tags_valid_status",
+        ),
     )

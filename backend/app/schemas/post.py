@@ -12,7 +12,15 @@ class PostCreateRequest(BaseModel):
     categoryId: UUID
     skillId: UUID | None = None
     title: str = Field(min_length=1, max_length=255)
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=10000)
+
+
+class PostUpdateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    content: str | None = Field(default=None, min_length=1, max_length=10000)
+    skillId: UUID | None = None
 
 
 class PostAuthorResponse(BaseModel):

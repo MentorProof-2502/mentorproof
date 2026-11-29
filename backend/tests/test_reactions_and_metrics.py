@@ -15,15 +15,17 @@ from app.services import metric_service
 
 def test_reactions_and_karma_idempotency(client):
     async def seed():
-        post_author = await user_repository.create(
-            "post_author@example.com", "unused", "Автор поста"
-        )
-        comment_author = await user_repository.create(
-            "comment_author@example.com", "unused", "Автор комментария"
-        )
-        reactor = await user_repository.create("reactor@example.com", "unused", "Читатель")
         category = Category(id=uuid4(), name="Python")
         async with AsyncSessionLocal() as session:
+            post_author = await user_repository.create(
+                "post_author@example.com", "unused", "Автор поста", session=session
+            )
+            comment_author = await user_repository.create(
+                "comment_author@example.com", "unused", "Автор комментария", session=session
+            )
+            reactor = await user_repository.create(
+                "reactor@example.com", "unused", "Читатель", session=session
+            )
             session.add(category)
             await session.commit()
         return post_author, comment_author, reactor, category
@@ -126,12 +128,18 @@ def test_reactions_and_karma_idempotency(client):
 
 def test_hard_and_soft_skills_calculation_and_under_review_exclusion(client):
     async def seed():
-        mentor = await user_repository.create("mentor@example.com", "unused", "Ментор")
-        student1 = await user_repository.create("student1@example.com", "unused", "Ученик 1")
-        student2 = await user_repository.create("student2@example.com", "unused", "Ученик 2")
         category = Category(id=uuid4(), name="Backend")
         skill = SkillTag(id=uuid4(), category_id=category.id, name="FastAPI")
         async with AsyncSessionLocal() as db:
+            mentor = await user_repository.create(
+                "mentor@example.com", "unused", "Ментор", session=db
+            )
+            student1 = await user_repository.create(
+                "student1@example.com", "unused", "Ученик 1", session=db
+            )
+            student2 = await user_repository.create(
+                "student2@example.com", "unused", "Ученик 2", session=db
+            )
             db.add_all([category, skill])
             await db.commit()
         return mentor, student1, student2, skill
@@ -196,8 +204,9 @@ def test_hard_and_soft_skills_calculation_and_under_review_exclusion(client):
         ]
         async with AsyncSessionLocal() as db:
             db.add_all([s1, s2, s3, r1, r2, r3, *scores])
+            await db.flush()
+            await metric_service.recalculate_mentor_metrics(mentor.id, skill.id, db)
             await db.commit()
-        await metric_service.recalculate_mentor_metrics(mentor.id, skill.id)
 
     asyncio.run(seed_sessions_and_reviews())
 

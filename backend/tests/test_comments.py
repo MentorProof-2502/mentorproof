@@ -14,13 +14,20 @@ from app.repositories.user_repository import user_repository
 @pytest.fixture
 def comment_api(client):
     async def seed():
-        author = await user_repository.create("member@example.com", "unused", "Участник")
-        other = await user_repository.create("other@example.com", "unused", "Другой")
         category = Category(id=uuid4(), name="Программирование")
         async with AsyncSessionLocal() as session:
+            author = await user_repository.create(
+                "member@example.com", "unused", "Участник", session=session
+            )
+            other = await user_repository.create(
+                "other@example.com", "unused", "Другой", session=session
+            )
             session.add(category)
+            await session.flush()
+            post = await post_repository.create(
+                author.id, category.id, None, "Пост", "Текст", session=session
+            )
             await session.commit()
-        post = await post_repository.create(author.id, category.id, None, "Пост", "Текст")
         return author, other, post
 
     author, other, post = asyncio.run(seed())
@@ -52,7 +59,11 @@ def test_list_comments_preserves_deleted_ancestors_only_while_they_have_live_rep
     delete_comment(middle_id)
     delete_comment(leaf_id)
 
-    stored = asyncio.run(comment_repository.get_by_id(UUID(parent_id)))
+    async def get_stored():
+        async with AsyncSessionLocal() as session:
+            return await comment_repository.get_by_id(UUID(parent_id), session=session)
+
+    stored = asyncio.run(get_stored())
     assert stored is not None
     assert stored.status == "deleted"
     assert stored.updated_at >= stored.created_at
@@ -91,3 +102,18 @@ def test_comment_deletion_requires_author_and_cannot_be_repeated(comment_api):
     response = client.post(url, headers=headers, json={"content": "Ответ", "parentId": comment_id})
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "PARENT_COMMENT_NOT_FOUND"
+
+
+def test_update_comment_requires_author(comment_api):
+    client, url, headers, other_headers, _ = comment_api
+    response = client.post(url, headers=headers, json={"content": "Исходный текст"})
+    assert response.status_code == 201
+    comment_id = response.json()["id"]
+
+    patch_url = f"/api/v1/comments/{comment_id}"
+    assert (
+        client.patch(patch_url, headers=other_headers, json={"content": "Чужой"}).status_code == 403
+    )
+    updated = client.patch(patch_url, headers=headers, json={"content": "Обновлённый текст"})
+    assert updated.status_code == 200
+    assert updated.json()["content"] == "Обновлённый текст"

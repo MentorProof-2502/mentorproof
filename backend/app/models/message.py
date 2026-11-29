@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -81,5 +82,11 @@ class Message(Base):
             "conversation_id",
             "created_at",
             "id",
+        ),
+        Index(
+            "ix_messages_unread_by_conversation",
+            "conversation_id",
+            "sender_id",
+            postgresql_where=text("read_at IS NULL"),
         ),
     )

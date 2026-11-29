@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.database import AsyncSessionLocal
 from app.models.profile import Profile
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 
 
@@ -50,15 +50,7 @@ class PostgresUserRepository:
             location=profile.location if profile else None,
         )
 
-    async def get_by_email(
-        self, email: str, session: AsyncSession | None = None
-    ) -> UserRecord | None:
-        if session is not None:
-            return await self._get_by_email(session, email)
-        async with AsyncSessionLocal() as s:
-            return await self._get_by_email(s, email)
-
-    async def _get_by_email(self, session: AsyncSession, email: str) -> UserRecord | None:
+    async def get_by_email(self, email: str, session: AsyncSession) -> UserRecord | None:
         stmt = (
             select(User)
             .options(selectinload(User.profile))
@@ -70,15 +62,7 @@ class PostgresUserRepository:
             return None
         return self._to_record(user)
 
-    async def get_by_id(
-        self, user_id: UUID, session: AsyncSession | None = None
-    ) -> UserRecord | None:
-        if session is not None:
-            return await self._get_by_id(session, user_id)
-        async with AsyncSessionLocal() as s:
-            return await self._get_by_id(s, user_id)
-
-    async def _get_by_id(self, session: AsyncSession, user_id: UUID) -> UserRecord | None:
+    async def get_by_id(self, user_id: UUID, session: AsyncSession) -> UserRecord | None:
         stmt = select(User).options(selectinload(User.profile)).where(User.id == user_id)
         result = await session.execute(stmt)
         user = result.scalar_one_or_none()
@@ -86,32 +70,21 @@ class PostgresUserRepository:
             return None
         return self._to_record(user)
 
-    async def get_by_ids(self, user_ids: Collection[UUID]) -> dict[UUID, UserRecord]:
+    async def get_by_ids(
+        self, user_ids: Collection[UUID], session: AsyncSession
+    ) -> dict[UUID, UserRecord]:
         if not user_ids:
             return {}
-        async with AsyncSessionLocal() as session:
-            stmt = select(User).options(selectinload(User.profile)).where(User.id.in_(user_ids))
-            users = await session.scalars(stmt)
-            return {user.id: self._to_record(user) for user in users}
+        stmt = select(User).options(selectinload(User.profile)).where(User.id.in_(user_ids))
+        users = await session.scalars(stmt)
+        return {user.id: self._to_record(user) for user in users}
 
     async def create(
         self,
         email: str,
         password_hash: str,
         display_name: str,
-        session: AsyncSession | None = None,
-    ) -> UserRecord:
-        if session is not None:
-            return await self._create(session, email, password_hash, display_name)
-        async with AsyncSessionLocal() as s:
-            return await self._create(s, email, password_hash, display_name)
-
-    async def _create(
-        self,
         session: AsyncSession,
-        email: str,
-        password_hash: str,
-        display_name: str,
     ) -> UserRecord:
         user_id = uuid4()
         user = User(
@@ -128,11 +101,7 @@ class PostgresUserRepository:
         )
         session.add(user)
         session.add(profile)
-        try:
-            await session.commit()
-        except IntegrityError:
-            await session.rollback()
-            raise
+        await session.flush()
         await session.refresh(user, attribute_names=["profile"])
         return self._to_record(user)
 
@@ -140,18 +109,7 @@ class PostgresUserRepository:
         self,
         user_id: UUID,
         updates: dict[str, str | None],
-        session: AsyncSession | None = None,
-    ) -> UserRecord | None:
-        if session is not None:
-            return await self._update_profile(session, user_id, updates)
-        async with AsyncSessionLocal() as s:
-            return await self._update_profile(s, user_id, updates)
-
-    async def _update_profile(
-        self,
         session: AsyncSession,
-        user_id: UUID,
-        updates: dict[str, str | None],
     ) -> UserRecord | None:
         stmt = select(User).options(selectinload(User.profile)).where(User.id == user_id)
         result = await session.execute(stmt)
@@ -182,9 +140,26 @@ class PostgresUserRepository:
         user.profile.updated_at = now
         user.updated_at = now
 
-        await session.commit()
+        await session.flush()
         await session.refresh(user, attribute_names=["profile"])
         return self._to_record(user)
+
+    async def revoke_token(
+        self,
+        jti: str,
+        expires_at: datetime,
+        session: AsyncSession,
+    ) -> bool:
+        """Атомарно помечает refresh-токен отозванным; возвращает False, если он уже отозван."""
+        now = datetime.now(UTC)
+        await session.execute(delete(RevokedToken).where(RevokedToken.expires_at <= now))
+        stmt = (
+            pg_insert(RevokedToken)
+            .values(jti=jti, expires_at=expires_at)
+            .on_conflict_do_nothing(index_elements=[RevokedToken.jti])
+            .returning(RevokedToken.jti)
+        )
+        return (await session.scalar(stmt)) is not None
 
 
 user_repository = PostgresUserRepository()

@@ -48,7 +48,7 @@ class PostgresReviewRepository:
     ) -> list[Review]:
         query = (
             select(Review)
-            .options(selectinload(Review.scores))
+            .options(selectinload(Review.scores), selectinload(Review.session))
             .where(
                 Review.reviewee_id == user_id,
                 Review.status == "published",

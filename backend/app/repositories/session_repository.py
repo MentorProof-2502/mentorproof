@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -70,9 +70,10 @@ class PostgresSessionRepository:
         status: str | None,
         limit: int,
         offset: int,
+        cursor: UUID | None = None,
         db: AsyncSession,
-    ) -> tuple[list[Session], int]:
-        """Возвращает страницу сессий пользователя и их общее количество."""
+    ) -> tuple[list[Session], int, str | None]:
+        """Возвращает страницу сессий пользователя, общее количество и nextCursor."""
         filters = []
         if role == "mentor":
             filters.append(Session.mentor_id == user_id)
@@ -87,16 +88,27 @@ class PostgresSessionRepository:
         total_stmt = select(func.count(Session.id)).where(*filters)
         total = int((await db.scalar(total_stmt)) or 0)
 
-        stmt = (
-            select(Session)
-            .options(*self._session_options())
-            .where(*filters)
-            .order_by(Session.created_at.desc(), Session.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
+        stmt = select(Session).options(*self._session_options()).where(*filters)
+        if cursor is not None:
+            anchor_stmt = select(Session.created_at, Session.id).where(
+                *filters,
+                Session.id == cursor,
+            )
+            anchor = (await db.execute(anchor_stmt)).one_or_none()
+            if anchor is None:
+                raise ValueError("Некорректный cursor")
+            stmt = stmt.where(
+                tuple_(Session.created_at, Session.id) < (anchor.created_at, anchor.id)
+            )
+        elif offset:
+            stmt = stmt.offset(offset)
+
+        stmt = stmt.order_by(Session.created_at.desc(), Session.id.desc()).limit(limit + 1)
         result = await db.execute(stmt)
-        return list(result.scalars().all()), total
+        rows = list(result.scalars().all())
+        page = rows[:limit]
+        next_cursor = str(page[-1].id) if page and len(rows) > limit else None
+        return page, total, next_cursor
 
     async def reload_session(
         self,

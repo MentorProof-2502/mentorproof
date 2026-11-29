@@ -66,7 +66,10 @@ def _set_session_ended_at(session_id: str, ended_at: datetime) -> None:
             await db.execute(
                 update(SessionModel)
                 .where(SessionModel.id == UUID(session_id))
-                .values(ended_at=ended_at)
+                .values(
+                    started_at=ended_at - timedelta(hours=1),
+                    ended_at=ended_at,
+                )
             )
             await db.commit()
 
@@ -389,6 +392,20 @@ def test_create_session_with_blank_message_and_pagination(client):
     assert len(page_2.json()["items"]) == 1
     assert page_1.json()["items"][0]["id"] != page_2.json()["items"][0]["id"]
 
+    next_cursor = page_1.json()["page"]["nextCursor"]
+    assert next_cursor is not None
+    cursor_page = client.get(
+        f"/api/v1/sessions?limit=1&cursor={next_cursor}",
+        headers=student["headers"],
+    )
+    assert cursor_page.status_code == 200
+    assert cursor_page.json()["items"][0]["id"] == page_2.json()["items"][0]["id"]
+    assert cursor_page.json()["page"]["nextCursor"] is None
+    assert (
+        client.get(f"/api/v1/sessions?cursor={uuid4()}", headers=student["headers"]).status_code
+        == 400
+    )
+
 
 def test_student_complete_cancel_states_and_dispute_updates_review(client):
     student = _create_user(client, "student7@example.com", "Student Seven")
@@ -477,3 +494,26 @@ def test_student_complete_cancel_states_and_dispute_updates_review(client):
             return res
 
     assert asyncio.run(_get_review_status()) == "under_review"
+
+
+def test_self_dispute_is_forbidden(client):
+    student = _create_user(client, "student8@example.com", "Student Eight")
+    mentor = _create_user(client, "mentor8@example.com", "Mentor Eight")
+    skill_id = _create_skill("GraphQL")
+
+    session = client.post(
+        "/api/v1/sessions",
+        json={"mentorId": mentor["id"], "skillId": skill_id, "topic": "Schemas"},
+        headers=student["headers"],
+    ).json()
+    client.post(f"/api/v1/sessions/{session['id']}/accept", headers=mentor["headers"])
+    client.post(f"/api/v1/sessions/{session['id']}/start", headers=student["headers"])
+    client.post(f"/api/v1/sessions/{session['id']}/complete", headers=mentor["headers"])
+
+    self_dispute = client.post(
+        f"/api/v1/sessions/{session['id']}/dispute",
+        json={"reason": "Сам завершил и сам оспариваю"},
+        headers=mentor["headers"],
+    )
+    assert self_dispute.status_code == 403
+    assert self_dispute.json()["error"]["code"] == "SELF_DISPUTE_FORBIDDEN"

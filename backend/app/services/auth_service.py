@@ -1,10 +1,13 @@
 """Authentication and registration business logic."""
 
 import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 import jwt
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.errors import AppError
@@ -14,8 +17,6 @@ from app.core.security import (
     create_refresh_token,
     decode_token,
     hash_password,
-    is_token_revoked,
-    revoke_token_payload,
     verify_password,
 )
 from app.repositories.user_repository import UserRecord, user_repository
@@ -31,9 +32,16 @@ from app.schemas.auth import (
 )
 
 
-async def register_user(data: RegisterRequest) -> UserRecord:
+def _token_expires_at(payload: dict[str, Any]) -> datetime:
+    exp_raw = payload.get("exp")
+    if isinstance(exp_raw, (int, float)):
+        return datetime.fromtimestamp(exp_raw, tz=UTC)
+    return datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+
+
+async def register_user(data: RegisterRequest, db: AsyncSession) -> UserRecord:
     """Регистрация нового пользователя."""
-    if await user_repository.get_by_email(data.email):
+    if await user_repository.get_by_email(data.email, session=db):
         raise AppError(
             409,
             "EMAIL_ALREADY_EXISTS",
@@ -43,12 +51,16 @@ async def register_user(data: RegisterRequest) -> UserRecord:
     password_hash = await asyncio.to_thread(hash_password, data.password)
 
     try:
-        return await user_repository.create(
+        user = await user_repository.create(
             email=data.email,
             password_hash=password_hash,
             display_name=data.displayName,
+            session=db,
         )
+        await db.commit()
+        return user
     except IntegrityError as err:
+        await db.rollback()
         raise AppError(
             409,
             "EMAIL_ALREADY_EXISTS",
@@ -56,9 +68,9 @@ async def register_user(data: RegisterRequest) -> UserRecord:
         ) from err
 
 
-async def login_user(data: LoginRequest) -> LoginResponse:
+async def login_user(data: LoginRequest, db: AsyncSession) -> LoginResponse:
     """Аутентификация пользователя по email и паролю."""
-    user = await user_repository.get_by_email(data.email)
+    user = await user_repository.get_by_email(data.email, session=db)
     target_hash = user.password_hash if user else DUMMY_PASSWORD_HASH
 
     is_valid_password = await asyncio.to_thread(verify_password, data.password, target_hash)
@@ -91,7 +103,7 @@ async def login_user(data: LoginRequest) -> LoginResponse:
     )
 
 
-async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
+async def refresh_tokens(data: RefreshRequest, db: AsyncSession) -> RefreshResponse:
     """Обновление пары токенов по refresh-токену."""
     try:
         payload = decode_token(data.refreshToken)
@@ -101,8 +113,9 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
     if payload.get("type") != "refresh":
         raise AppError(401, "INVALID_TOKEN_TYPE", "Переданный токен не является refresh-токеном")
 
-    if is_token_revoked(payload):
-        raise AppError(401, "TOKEN_REVOKED", "Токен был отозван")
+    jti = payload.get("jti")
+    if not jti:
+        raise AppError(401, "INVALID_TOKEN", "В токене отсутствует идентификатор jti")
 
     user_id_raw = payload.get("sub")
     if not user_id_raw:
@@ -115,7 +128,7 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
             401, "INVALID_TOKEN", "Некорректный идентификатор пользователя в токене"
         ) from err
 
-    user = await user_repository.get_by_id(user_id)
+    user = await user_repository.get_by_id(user_id, session=db)
     if not user:
         raise AppError(401, "USER_NOT_FOUND", "Пользователь не найден")
 
@@ -126,7 +139,16 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
             "Учётная запись заблокирована или не активирована",
         )
 
-    revoke_token_payload(payload)
+    revoked = await user_repository.revoke_token(
+        str(jti),
+        _token_expires_at(payload),
+        session=db,
+    )
+    if not revoked:
+        await db.rollback()
+        raise AppError(401, "TOKEN_REVOKED", "Токен был отозван")
+
+    await db.commit()
     new_access_token = create_access_token(user.id)
     new_refresh_token = create_refresh_token(user.id)
 
@@ -138,12 +160,19 @@ async def refresh_tokens(data: RefreshRequest) -> RefreshResponse:
     )
 
 
-async def logout_user(data: LogoutRequest) -> LogoutResponse:
+async def logout_user(data: LogoutRequest | None, db: AsyncSession) -> LogoutResponse:
     """Завершение пользовательской сессии с отзывом refresh-токена."""
-    if data.refreshToken:
+    if data and data.refreshToken:
         try:
             payload = decode_token(data.refreshToken)
-            revoke_token_payload(payload)
+            jti = payload.get("jti")
+            if payload.get("type") == "refresh" and jti:
+                await user_repository.revoke_token(
+                    str(jti),
+                    _token_expires_at(payload),
+                    session=db,
+                )
+                await db.commit()
         except (jwt.PyJWTError, ValueError):
             pass
 

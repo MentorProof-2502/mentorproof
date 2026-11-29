@@ -14,11 +14,13 @@ from app.repositories.user_repository import user_repository
 @pytest.fixture
 def post_api(client):
     async def seed():
-        author = await user_repository.create("member@example.com", "unused", "Участник")
         category = Category(id=uuid4(), name="Программирование")
         other_category = Category(id=uuid4(), name="Математика")
         skill = SkillTag(id=uuid4(), category=category, name="Python")
         async with AsyncSessionLocal() as session:
+            author = await user_repository.create(
+                "member@example.com", "unused", "Участник", session=session
+            )
             session.add_all([category, other_category, skill])
             await session.commit()
         return author, category, other_category, skill
@@ -132,3 +134,45 @@ def test_feed_counts_only_published_comments_from_database(post_api):
     asyncio.run(seed_comments())
     assert client.get("/api/v1/posts").json()["items"][0]["commentsCount"] == 1
     assert client.get(f"/api/v1/posts/{post_id}").json()["commentsCount"] == 1
+
+
+def test_update_and_delete_post_requires_author(post_api):
+    client, headers, payload, _, _ = post_api
+    created = client.post("/api/v1/posts", json=payload, headers=headers)
+    assert created.status_code == 201
+    post_id = created.json()["id"]
+
+    async def create_stranger_token():
+        async with AsyncSessionLocal() as session:
+            stranger = await user_repository.create(
+                "stranger_post@example.com",
+                "unused",
+                "Посторонний",
+                session=session,
+            )
+            await session.commit()
+            return create_access_token(stranger.id)
+
+    stranger_headers = {"Authorization": f"Bearer {asyncio.run(create_stranger_token())}"}
+
+    assert (
+        client.patch(
+            f"/api/v1/posts/{post_id}",
+            json={"title": "Чужое редактирование"},
+            headers=stranger_headers,
+        ).status_code
+        == 403
+    )
+    updated = client.patch(
+        f"/api/v1/posts/{post_id}",
+        json={"title": "Новый заголовок", "content": "Новый текст"},
+        headers=headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["title"] == "Новый заголовок"
+    assert updated.json()["content"] == "Новый текст"
+
+    assert client.delete(f"/api/v1/posts/{post_id}", headers=stranger_headers).status_code == 403
+    assert client.delete(f"/api/v1/posts/{post_id}", headers=headers).status_code == 204
+    assert client.get(f"/api/v1/posts/{post_id}").status_code == 404
+    assert client.get("/api/v1/posts").json()["items"] == []

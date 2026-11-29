@@ -1,8 +1,10 @@
 """Authentication endpoints."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.database import get_db
 from app.repositories.user_repository import UserRecord
 from app.schemas.auth import (
     CurrentUserResponse,
@@ -27,9 +29,9 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
-async def register(data: RegisterRequest):
+async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
     """Регистрация нового пользователя."""
-    user = await register_user(data)
+    user = await register_user(data, db)
     return {
         "user": {
             "id": user.id,
@@ -43,21 +45,24 @@ async def register(data: RegisterRequest):
 
 
 @router.post("/login", response_model=LoginResponse, status_code=200)
-async def login(data: LoginRequest):
+async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
     """Вход пользователя в систему с получением JWT-токенов."""
-    return await login_user(data)
+    return await login_user(data, db)
 
 
 @router.post("/refresh", response_model=RefreshResponse, status_code=200)
-async def refresh(data: RefreshRequest):
+async def refresh(data: RefreshRequest, db: AsyncSession = Depends(get_db)):
     """Обновление access-токена по валидному refresh-токену."""
-    return await refresh_tokens(data)
+    return await refresh_tokens(data, db)
 
 
 @router.post("/logout", response_model=LogoutResponse, status_code=200)
-async def logout(data: LogoutRequest = LogoutRequest()):
+async def logout(
+    data: LogoutRequest | None = Body(default=None),
+    db: AsyncSession = Depends(get_db),
+):
     """Завершение текущей сессии пользователя."""
-    return await logout_user(data)
+    return await logout_user(data, db)
 
 
 @router.get("/me", response_model=CurrentUserResponse, status_code=200)

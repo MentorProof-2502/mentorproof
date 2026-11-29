@@ -18,6 +18,7 @@ from app.schemas.session import (
     SessionCreate,
     SessionDisputeRequest,
     SessionListResponse,
+    SessionPageResponse,
     SessionParticipantResponse,
     SessionResponse,
     SessionRoleFilter,
@@ -147,18 +148,24 @@ async def list_sessions(
     limit: int,
     offset: int,
     db: AsyncSession,
+    cursor: UUID | None = None,
 ) -> SessionListResponse:
     """Возвращает список учебных сессий текущего пользователя."""
-    sessions, total = await session_repository.list_user_sessions(
-        user_id=current_user.id,
-        role=role,
-        status=status,
-        limit=limit,
-        offset=offset,
-        db=db,
-    )
+    try:
+        sessions, total, next_cursor = await session_repository.list_user_sessions(
+            user_id=current_user.id,
+            role=role,
+            status=status,
+            limit=limit,
+            offset=offset,
+            cursor=cursor,
+            db=db,
+        )
+    except ValueError as exc:
+        raise AppError(400, "INVALID_CURSOR", "Передан некорректный курсор") from exc
     return SessionListResponse(
         items=[_format_session(item) for item in sessions],
+        page=SessionPageResponse(limit=limit, nextCursor=next_cursor),
         total=total,
         limit=limit,
         offset=offset,
@@ -320,14 +327,18 @@ async def complete_session(
 
     session_obj.status = "completed"
     session_obj.ended_at = datetime.now(UTC)
+    session_obj.completed_by_id = current_user.id
     if skill_changed:
         session_obj = await session_repository.reload_session(session_obj, db)
-    await db.commit()
+    else:
+        await db.flush()
 
     await metric_service.recalculate_mentor_metrics(
         session_obj.mentor_id,
         session_obj.skill_tag_id,
+        db,
     )
+    await db.commit()
     return _format_session(session_obj)
 
 
@@ -349,6 +360,13 @@ async def dispute_session(
             409,
             "INVALID_STATE_TRANSITION",
             "Оспорить можно только завершённое занятие",
+        )
+
+    if session_obj.completed_by_id == current_user.id:
+        raise AppError(
+            403,
+            "SELF_DISPUTE_FORBIDDEN",
+            "Оспорить завершение может только второй участник занятия",
         )
 
     if session_obj.ended_at is None:
@@ -374,10 +392,11 @@ async def dispute_session(
     if session_obj.review is not None:
         session_obj.review.status = "under_review"
 
-    await db.commit()
-
+    await db.flush()
     await metric_service.recalculate_mentor_metrics(
         session_obj.mentor_id,
         session_obj.skill_tag_id,
+        db,
     )
+    await db.commit()
     return _format_session(session_obj)

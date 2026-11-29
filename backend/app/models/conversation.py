@@ -58,6 +58,8 @@ class Conversation(Base):
     messages: Mapped[list["Message"]] = relationship(
         "Message",
         back_populates="conversation",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
     __table_args__ = (

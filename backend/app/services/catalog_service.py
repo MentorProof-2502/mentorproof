@@ -2,14 +2,16 @@
 
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.errors import AppError
 from app.repositories.catalog_repository import catalog_repository
 
 
-async def get_categories() -> list[dict]:
+async def get_categories(db: AsyncSession) -> list[dict]:
     """Получить список категорий."""
 
-    categories = await catalog_repository.list_categories()
+    categories = await catalog_repository.list_categories(session=db)
 
     return [
         {
@@ -22,10 +24,10 @@ async def get_categories() -> list[dict]:
     ]
 
 
-async def get_category_by_id(category_id: UUID) -> dict:
+async def get_category_by_id(category_id: UUID, db: AsyncSession) -> dict:
     """Получить категорию по идентификатору."""
 
-    category = await catalog_repository.get_category_by_id(category_id)
+    category = await catalog_repository.get_category_by_id(category_id, session=db)
 
     if category is None:
         raise AppError(
@@ -43,6 +45,7 @@ async def get_category_by_id(category_id: UUID) -> dict:
 
 
 async def get_skills(
+    db: AsyncSession,
     category_id: UUID | None = None,
     query: str | None = None,
     limit: int = 20,
@@ -57,7 +60,8 @@ async def get_skills(
             query = None
 
     try:
-        skills, next_cursor = await catalog_repository.list_skills(
+        rows, next_cursor = await catalog_repository.list_skills(
+            session=db,
             category_id=category_id,
             query=query,
             limit=limit,
@@ -70,28 +74,19 @@ async def get_skills(
             message="Передан некорректный курсор",
         ) from exc
 
-    categories = await catalog_repository.list_categories()
-    categories_by_id = {category.id: category for category in categories}
-
-    items = []
-
-    for skill in skills:
-        category = categories_by_id.get(skill.category_id)
-        if category is None:
-            continue
-
-        items.append(
-            {
-                "id": skill.id,
-                "name": skill.name,
-                "description": skill.description,
-                "category": {
-                    "id": category.id,
-                    "name": category.name,
-                },
-                "status": skill.status,
-            }
-        )
+    items = [
+        {
+            "id": skill.id,
+            "name": skill.name,
+            "description": skill.description,
+            "category": {
+                "id": category.id,
+                "name": category.name,
+            },
+            "status": skill.status,
+        }
+        for skill, category in rows
+    ]
 
     return {
         "items": items,
@@ -102,10 +97,10 @@ async def get_skills(
     }
 
 
-async def get_skill_by_id(skill_id: UUID) -> dict:
+async def get_skill_by_id(skill_id: UUID, db: AsyncSession) -> dict:
     """Получить навык по идентификатору."""
 
-    skill = await catalog_repository.get_skill_by_id(skill_id)
+    skill = await catalog_repository.get_skill_by_id(skill_id, session=db)
 
     if skill is None or skill.status != "active":
         raise AppError(
@@ -114,7 +109,7 @@ async def get_skill_by_id(skill_id: UUID) -> dict:
             message="Навык не найден",
         )
 
-    category = await catalog_repository.get_category_by_id(skill.category_id)
+    category = await catalog_repository.get_category_by_id(skill.category_id, session=db)
 
     if category is None:
         raise AppError(
