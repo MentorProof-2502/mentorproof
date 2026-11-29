@@ -102,3 +102,18 @@ def test_comment_deletion_requires_author_and_cannot_be_repeated(comment_api):
     response = client.post(url, headers=headers, json={"content": "Ответ", "parentId": comment_id})
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "PARENT_COMMENT_NOT_FOUND"
+
+
+def test_update_comment_requires_author(comment_api):
+    client, url, headers, other_headers, _ = comment_api
+    response = client.post(url, headers=headers, json={"content": "Исходный текст"})
+    assert response.status_code == 201
+    comment_id = response.json()["id"]
+
+    patch_url = f"/api/v1/comments/{comment_id}"
+    assert (
+        client.patch(patch_url, headers=other_headers, json={"content": "Чужой"}).status_code == 403
+    )
+    updated = client.patch(patch_url, headers=headers, json={"content": "Обновлённый текст"})
+    assert updated.status_code == 200
+    assert updated.json()["content"] == "Обновлённый текст"

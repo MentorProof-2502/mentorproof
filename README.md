@@ -60,11 +60,11 @@ make clean               # Linux / macOS
 После `docker compose up -d --build --wait` все проверки можно запускать внутри
 контейнеров — локальная установка Python или Node.js не требуется.
 
-| Задача | Linux / macOS | Windows и любая ОС с Docker Compose |
-| --- | --- | --- |
-| Все проверки как в CI | `make check` | `docker compose exec -T backend ruff check .`<br>`docker compose exec -T backend ruff format --check .`<br>`docker compose exec -T backend mypy app scripts`<br>`docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend pytest -v`<br>`docker compose exec -T frontend npm run lint`<br>`docker compose exec -T frontend npm test`<br>`docker compose exec -T frontend npm run build` |
-| Автоисправление | `make fix` | `docker compose exec -T backend ruff check --fix .`<br>`docker compose exec -T backend ruff format .`<br>`docker compose exec -T frontend npm run lint -- --fix` |
-| Все тесты | `make test` | `docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend pytest -v`<br>`docker compose exec -T frontend npm test` |
+| Задача                | Linux / macOS | Windows и любая ОС с Docker Compose |
+| --------------------- | ------------- | ----------------------------------- |
+| Все проверки как в CI | `make check`  | `docker compose exec -T backend python -m ruff check .`<br>`docker compose exec -T backend python -m ruff format --check .`<br>`docker compose exec -T backend python -m mypy app scripts`<br>`docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend python -m pytest -v`<br>`docker compose exec -T frontend npm run lint`<br>`docker compose exec -T frontend npm test`<br>`docker compose exec -T frontend npm run build` |
+| Автоисправление       | `make fix`    | `docker compose exec -T backend python -m ruff check --fix .`<br>`docker compose exec -T backend python -m ruff format .`<br>`docker compose exec -T frontend npm run lint -- --fix` |
+| Все тесты             | `make test`   | `docker compose exec -T -e TEST_DATABASE_URL=postgresql+asyncpg://mentorproof:mentorproof@db:5432/mentorproof_test backend python -m pytest -v`<br>`docker compose exec -T frontend npm test` |
 
 Для проверок перед каждым коммитом установите `pre-commit` один раз на машине,
 где выполняете коммиты:

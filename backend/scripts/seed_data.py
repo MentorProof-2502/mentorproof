@@ -3,15 +3,14 @@
 Заполняет справочники категорий (хабов) и профессиональных навыков,
 тестовых пользователей с профилями, демонстрационные публикации и комментарии.
 Запуск:
-    cd backend && python scripts/seed_data.py
-    или
-    python backend/scripts/seed_data.py
+    cd backend && python -m scripts.seed_data
 """
 
 from __future__ import annotations
 
 import asyncio
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
@@ -95,6 +94,12 @@ SEED_DATA: dict[str, dict] = {
             ("A/B тестирование", "Дизайн экспериментов, проверка статистических гипотез"),
         ],
     },
+    "Другое": {
+        "description": "Общие учебные вопросы и темы, не вошедшие в основные направления.",
+        "skills": [
+            ("Другое", "Общая тема без привязки к узкому навыку"),
+        ],
+    },
 }
 
 
@@ -138,6 +143,22 @@ SEED_USERS: list[dict[str, str]] = [
         "display_name": "Иван Кузнецов",
         "bio": "Data Analyst и ML Engineer. Практика Pandas, A/B-тестов и классического ML.",
         "location": "Екатеринбург",
+    },
+    {
+        "email": "olga.frontend@mentorproof.demo",
+        "password": "12345678",
+        "role": "user",
+        "display_name": "Ольга Морозова",
+        "bio": "Frontend-разработчик (JavaScript, TypeScript, React). Помогаю с архитектурой UI и тестами.",
+        "location": "Москва",
+    },
+    {
+        "email": "sergey.devops@mentorproof.demo",
+        "password": "12345678",
+        "role": "user",
+        "display_name": "Сергей Новиков",
+        "bio": "DevOps-инженер. Настраиваю Docker, CI/CD, Git-воркфлоу и мониторинг.",
+        "location": "Санкт-Петербург",
     },
 ]
 
@@ -251,6 +272,26 @@ SEED_POSTS: list[dict[str, str]] = [
             "Есть датасет на 1200 строк с 40 признаками. Градиентный бустинг сразу даёт "
             "0.98 на трейне и 0.71 на кросс-валидации. Какие техники регуляризации и "
             "отбора признаков лучше работают в вашей практике?"
+        ),
+    },
+    {
+        "author_email": "olga.frontend@mentorproof.demo",
+        "category": "Программирование",
+        "skill": "JavaScript",
+        "title": "Управление состоянием в React без лишнего бойлерплейта",
+        "content": (
+            "Когда в небольшом SPA достаточно Context + useReducer, а с какого момента "
+            "стоит переходить на Zustand или TanStack Query для серверного кэша?"
+        ),
+    },
+    {
+        "author_email": "sergey.devops@mentorproof.demo",
+        "category": "Программирование",
+        "skill": "Docker",
+        "title": "Уменьшение размера Docker-образа для Python и Node.js через multi-stage build",
+        "content": (
+            "Делимся рабочими приёмами оптимизации Dockerfile: slim-базы, кэширование "
+            "слоёв зависимостей и перенос только собранных артефактов в финальный образ."
         ),
     },
 ]
@@ -369,6 +410,26 @@ SEED_COMMENTS: list[dict[str, str | None]] = [
             "разрыв между трейном и валидацией сократился почти до нуля (0.81 vs 0.79)."
         ),
     },
+    {
+        "key": "js_1",
+        "post_title": "Управление состоянием в React без лишнего бойлерплейта",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Для запросов к API лучше сразу вынести всё в TanStack Query, а в Context "
+            "оставить только тему, авторизацию и UI-настройки."
+        ),
+    },
+    {
+        "key": "docker_1",
+        "post_title": "Уменьшение размера Docker-образа для Python и Node.js через multi-stage build",
+        "author_email": "olga.frontend@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "У нас после перехода на multi-stage и .dockerignore образ фронтенда "
+            "уменьшился с 950 МБ до 45 МБ."
+        ),
+    },
 ]
 SEED_CONVERSATIONS = [
     {
@@ -390,6 +451,11 @@ SEED_CONVERSATIONS = [
         "user1": "dmitry.design@mentorproof.demo",
         "user2": "alex.python@mentorproof.demo",
         "topic": "UI/UX и дизайн интерфейса",
+    },
+    {
+        "user1": "elena.lang@mentorproof.demo",
+        "user2": "maria.math@mentorproof.demo",
+        "topic": "Подготовка к выступлению на английском",
     },
 ]
 
@@ -541,6 +607,20 @@ SEED_SESSIONS = [
         "topic": "Введение в программирование",
         "status": "cancelled",
     },
+    {
+        "mentor": "maria.math@mentorproof.demo",
+        "student": "olga.frontend@mentorproof.demo",
+        "skill": "Линейная алгебра",
+        "topic": "Матрицы и преобразования для 3D-графики",
+        "status": "completed",
+    },
+    {
+        "mentor": "dmitry.design@mentorproof.demo",
+        "student": "sergey.devops@mentorproof.demo",
+        "skill": "Figma",
+        "topic": "Ревью прототипа админ-панели",
+        "status": "completed",
+    },
 ]
 
 
@@ -569,6 +649,26 @@ SEED_REVIEWS: list[SeedReview] = [
         "scores": {
             "knowledge": 5,
             "communication": 4,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Матрицы и преобразования для 3D-графики",
+        "comment": "Отличная подача, наконец-то понял матрицы поворота и ортогональные базисы.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 4,
+        },
+    },
+    {
+        "session_topic": "Ревью прототипа админ-панели",
+        "comment": "Дали много конкретных советов по сетке, контрастности и навигации.",
+        "status": "published",
+        "scores": {
+            "knowledge": 4,
+            "communication": 5,
             "effectiveness": 5,
         },
     },
@@ -709,9 +809,6 @@ async def seed_categories_and_skills(
                 created_skills_count += 1
                 print(f"  + Навык добавлен: {skill_name}")
             else:
-                # Если навык существует, но не привязан к категории — актуализируем
-                if skill.category_id != category.id:
-                    skill.category_id = category.id
                 print(f"  ~ Навык уже существует: {skill_name}")
 
             skills_map[skill_name] = skill
@@ -982,6 +1079,9 @@ async def seed_invitations(
     users_map: dict[str, User],
 ) -> None:
     """Добавить демонстрационные приглашения в личные диалоги."""
+    from sqlalchemy import and_, or_
+
+    from app.models.conversation import Conversation
     from app.models.invitation import ConversationInvitation
 
     created_count = 0
@@ -990,16 +1090,39 @@ async def seed_invitations(
         sender = users_map[item["sender"]]
         recipient = users_map[item["recipient"]]
 
+        conv_stmt = select(Conversation.id).where(
+            or_(
+                and_(
+                    Conversation.user1_id == sender.id,
+                    Conversation.user2_id == recipient.id,
+                ),
+                and_(
+                    Conversation.user1_id == recipient.id,
+                    Conversation.user2_id == sender.id,
+                ),
+            )
+        )
+        if item["status"] == "pending" and (await session.execute(conv_stmt)).scalar_one_or_none():
+            print(f"Диалог уже существует, pending-приглашение пропущено: {item['sender']}")
+            continue
+
         stmt = select(ConversationInvitation).where(
-            ConversationInvitation.sender_id == sender.id,
-            ConversationInvitation.recipient_id == recipient.id,
-            ConversationInvitation.status == item["status"],
+            or_(
+                and_(
+                    ConversationInvitation.sender_id == sender.id,
+                    ConversationInvitation.recipient_id == recipient.id,
+                ),
+                and_(
+                    ConversationInvitation.sender_id == recipient.id,
+                    ConversationInvitation.recipient_id == sender.id,
+                ),
+            )
         )
         result = await session.execute(stmt)
-        existing = result.scalar_one_or_none()
+        existing = result.scalars().first()
 
         if existing is not None:
-            print(f"Приглашение уже существует: {item['status']}")
+            print(f"Приглашение между участниками уже существует ({existing.status})")
             continue
 
         invitation = ConversationInvitation(
@@ -1022,9 +1145,8 @@ async def seed_sessions(
     skills_map: dict[str, SkillTag],
 ) -> dict[str, Session]:
     """Создать демонстрационные учебные сессии без дубликатов."""
-    from datetime import datetime, timedelta, timezone
-
     from app.models.session import Session
+    from app.repositories.conversation_repository import conversation_repository
 
     created_count = 0
     sessions_map: dict[str, Session] = {}
@@ -1051,26 +1173,45 @@ async def seed_sessions(
             print(f"Сессия уже существует: {item['topic']}")
             continue
 
+        conversation = await conversation_repository.get_or_create_conversation(
+            mentor.id,
+            student.id,
+            session,
+        )
+
         status = item["status"]
         started_at = None
         ended_at = None
+        completed_by_id = None
+        dispute_reason = None
+        disputed_at = None
 
         if status in ("in_progress", "completed", "under_review"):
-            started_at = datetime.now(timezone.utc) - timedelta(days=7)
+            started_at = datetime.now(UTC) - timedelta(days=7)
 
         if status in ("completed", "under_review"):
             if started_at is None:
                 raise ValueError("Для завершённой сессии необходима дата начала")
             ended_at = started_at + timedelta(hours=1)
+            completed_by_id = mentor.id
+
+        if status == "under_review":
+            assert ended_at is not None
+            dispute_reason = "Проверка корректности проведения занятия"
+            disputed_at = ended_at + timedelta(hours=2)
 
         new_session = Session(
             mentor_id=mentor.id,
             student_id=student.id,
             skill_tag_id=skill.id,
+            conversation_id=conversation.id,
             topic=item["topic"],
             status=status,
             started_at=started_at,
             ended_at=ended_at,
+            completed_by_id=completed_by_id,
+            dispute_reason=dispute_reason,
+            disputed_at=disputed_at,
         )
 
         session.add(new_session)
@@ -1144,8 +1285,8 @@ async def seed_reputation_metrics() -> None:
             ):
                 continue
 
-            stmt = (
-                select(Comment.id, User.id)
+            comment_stmt = (
+                select(Comment.id, User.id, HubPost.author_id)
                 .join(User, User.id == Comment.author_id)
                 .join(HubPost, HubPost.id == Comment.post_id)
                 .where(
@@ -1154,11 +1295,13 @@ async def seed_reputation_metrics() -> None:
                     Comment.content == comment_item["content"],
                 )
             )
-            row = (await session.execute(stmt)).one_or_none()
-            if row is None:
+            comment_row = (await session.execute(comment_stmt)).one_or_none()
+            if comment_row is None:
                 raise ValueError(f"Не найден комментарий: {comment_item['key']}")
 
-            comment_id, author_id = row
+            comment_id, author_id, post_author_id = comment_row
+            if author_id == post_author_id:
+                continue
             await metric_repository.record_karma_event(
                 user_id=author_id,
                 event_type="COMMENT_CREATED",
@@ -1204,7 +1347,11 @@ async def main() -> None:
     if str(backend_dir) not in sys.path:
         sys.path.insert(0, str(backend_dir))
 
+    from app.core.config import settings
     from app.core.database import AsyncSessionLocal
+
+    if settings.APP_ENV not in ("dev", "test"):
+        raise RuntimeError("Скрипт seed_data.py предназначен только для окружений dev и test.")
 
     print("Начало наполнения базы данных начальными данными (Seed Data)...")
     async with AsyncSessionLocal() as session:

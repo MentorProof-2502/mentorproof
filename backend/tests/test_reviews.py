@@ -205,3 +205,26 @@ def test_create_review_requires_authentication(client):
     )
 
     assert response.status_code == 401
+
+
+def test_list_user_reviews(client):
+    """Возвращает опубликованные отзывы о менторе."""
+    data = _create_review_scenario()
+    create_resp = client.post(
+        f"/api/v1/sessions/{data['session'].id}/review",
+        json={
+            "knowledgeScore": 5,
+            "communicationScore": 4,
+            "effectivenessScore": 5,
+            "comment": "Отлично!",
+        },
+        headers=data["student_headers"],
+    )
+    assert create_resp.status_code == 201
+
+    list_resp = client.get(f"/api/v1/users/{data['mentor'].id}/reviews")
+    assert list_resp.status_code == 200
+    items = list_resp.json()["items"]
+    assert len(items) == 1
+    assert items[0]["sessionId"] == str(data["session"].id)
+    assert items[0]["comment"] == "Отлично!"
