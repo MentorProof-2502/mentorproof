@@ -3,8 +3,10 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.database import get_db
 from app.repositories.user_repository import UserRecord
 from app.schemas.post import (
     PostCreateRequest,
@@ -25,6 +27,7 @@ async def read_posts(
     search: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=20, ge=1, le=100),
     cursor: UUID | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
 ):
     """Общая лента публикаций с фильтрами, поиском и пагинацией."""
     return await post_service.list_posts(
@@ -34,6 +37,7 @@ async def read_posts(
         search=search,
         limit=limit,
         cursor=cursor,
+        db=db,
     )
 
 
@@ -41,12 +45,13 @@ async def read_posts(
 async def create_post(
     data: PostCreateRequest,
     current_user: UserRecord = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """Создать публикацию (автор берётся из токена)."""
-    return await post_service.create_post(data, current_user)
+    return await post_service.create_post(data, current_user, db)
 
 
 @router.get("/{postId}", response_model=PostDetailResponse)
-async def read_post(postId: UUID):
+async def read_post(postId: UUID, db: AsyncSession = Depends(get_db)):
     """Получить публикацию с тегами и данными автора."""
-    return await post_service.get_post(postId)
+    return await post_service.get_post(postId, db)

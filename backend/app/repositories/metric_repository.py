@@ -5,8 +5,8 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import AsyncSessionLocal
 from app.models.metric_event import MetricEvent
 from app.models.review import Review
 from app.models.review_score import ReviewScore
@@ -28,8 +28,9 @@ class PostgresMetricRepository:
         source_type: str,
         source_id: UUID,
         idempotency_key: str,
+        session: AsyncSession,
     ) -> bool:
-        """Идемпотентно записывает событие Karma и увеличивает global_karma в одной транзакции."""
+        """Идемпотентно записывает событие Karma и увеличивает global_karma в текущей транзакции."""
         insert_event = (
             pg_insert(MetricEvent)
             .values(
@@ -61,20 +62,35 @@ class PostgresMetricRepository:
             )
         )
 
-        async with AsyncSessionLocal() as session:
-            event_id = await session.scalar(insert_event)
-            if event_id is None:
-                return False
-            await session.execute(upsert_metric)
-            await session.commit()
+        event_id = await session.scalar(insert_event)
+        if event_id is None:
+            return False
+        await session.execute(upsert_metric)
         return True
 
     async def recalculate_hard_skill(
         self,
         user_id: UUID,
         skill_tag_id: UUID,
+        session: AsyncSession,
     ) -> UserSkillMetric:
         """Пересчитывает и сохраняет Hard Skills пользователя по конкретному навыку."""
+        await session.execute(
+            pg_insert(UserSkillMetric)
+            .values(user_id=user_id, skill_tag_id=skill_tag_id)
+            .on_conflict_do_nothing(
+                index_elements=[UserSkillMetric.user_id, UserSkillMetric.skill_tag_id]
+            )
+        )
+        await session.execute(
+            select(UserSkillMetric.user_id)
+            .where(
+                UserSkillMetric.user_id == user_id,
+                UserSkillMetric.skill_tag_id == skill_tag_id,
+            )
+            .with_for_update()
+        )
+
         sessions_query = select(
             func.count(Session.id),
             func.count(func.distinct(Session.student_id)),
@@ -110,47 +126,53 @@ class PostgresMetricRepository:
             )
         )
 
-        async with AsyncSessionLocal() as session:
-            sessions_row = (await session.execute(sessions_query)).one()
-            completed_sessions_count = int(sessions_row[0] or 0)
-            unique_students_count = int(sessions_row[1] or 0)
+        sessions_row = (await session.execute(sessions_query)).one()
+        completed_sessions_count = int(sessions_row[0] or 0)
+        unique_students_count = int(sessions_row[1] or 0)
 
-            review_count = int((await session.scalar(reviews_query)) or 0)
-            avg_score_raw = await session.scalar(scores_query)
-            hard_skill_score = (
-                Decimal(f"{float(avg_score_raw):.2f}")
-                if avg_score_raw is not None and review_count > 0
-                else None
+        review_count = int((await session.scalar(reviews_query)) or 0)
+        avg_score_raw = await session.scalar(scores_query)
+        hard_skill_score = (
+            Decimal(f"{float(avg_score_raw):.2f}")
+            if avg_score_raw is not None and review_count > 0
+            else None
+        )
+
+        upsert_stmt = (
+            pg_insert(UserSkillMetric)
+            .values(
+                user_id=user_id,
+                skill_tag_id=skill_tag_id,
+                hard_skill_score=hard_skill_score,
+                completed_sessions_count=completed_sessions_count,
+                review_count=review_count,
+                unique_students_count=unique_students_count,
             )
-
-            upsert_stmt = (
-                pg_insert(UserSkillMetric)
-                .values(
-                    user_id=user_id,
-                    skill_tag_id=skill_tag_id,
-                    hard_skill_score=hard_skill_score,
-                    completed_sessions_count=completed_sessions_count,
-                    review_count=review_count,
-                    unique_students_count=unique_students_count,
-                )
-                .on_conflict_do_update(
-                    index_elements=[UserSkillMetric.user_id, UserSkillMetric.skill_tag_id],
-                    set_={
-                        "hard_skill_score": hard_skill_score,
-                        "completed_sessions_count": completed_sessions_count,
-                        "review_count": review_count,
-                        "unique_students_count": unique_students_count,
-                        "updated_at": func.now(),
-                    },
-                )
-                .returning(UserSkillMetric)
+            .on_conflict_do_update(
+                index_elements=[UserSkillMetric.user_id, UserSkillMetric.skill_tag_id],
+                set_={
+                    "hard_skill_score": hard_skill_score,
+                    "completed_sessions_count": completed_sessions_count,
+                    "review_count": review_count,
+                    "unique_students_count": unique_students_count,
+                    "updated_at": func.now(),
+                },
             )
-            metric = (await session.scalars(upsert_stmt)).one()
-            await session.commit()
-        return metric
+            .returning(UserSkillMetric)
+        )
+        return (await session.scalars(upsert_stmt)).one()
 
-    async def recalculate_soft_skill(self, user_id: UUID) -> UserMetric:
+    async def recalculate_soft_skill(self, user_id: UUID, session: AsyncSession) -> UserMetric:
         """Пересчитывает и сохраняет общий показатель Soft Skills пользователя."""
+        await session.execute(
+            pg_insert(UserMetric)
+            .values(user_id=user_id, global_karma=0)
+            .on_conflict_do_nothing(index_elements=[UserMetric.user_id])
+        )
+        await session.execute(
+            select(UserMetric.user_id).where(UserMetric.user_id == user_id).with_for_update()
+        )
+
         scores_query = (
             select(func.avg(ReviewScore.value))
             .select_from(ReviewScore)
@@ -164,36 +186,36 @@ class PostgresMetricRepository:
             )
         )
 
-        async with AsyncSessionLocal() as session:
-            avg_comm = await session.scalar(scores_query)
-            soft_skill_score = Decimal(f"{float(avg_comm):.2f}") if avg_comm is not None else None
+        avg_comm = await session.scalar(scores_query)
+        soft_skill_score = Decimal(f"{float(avg_comm):.2f}") if avg_comm is not None else None
 
-            upsert_stmt = (
-                pg_insert(UserMetric)
-                .values(
-                    user_id=user_id,
-                    soft_skill_score=soft_skill_score,
-                    global_karma=0,
-                )
-                .on_conflict_do_update(
-                    index_elements=[UserMetric.user_id],
-                    set_={
-                        "soft_skill_score": soft_skill_score,
-                        "updated_at": func.now(),
-                    },
-                )
-                .returning(UserMetric)
+        upsert_stmt = (
+            pg_insert(UserMetric)
+            .values(
+                user_id=user_id,
+                soft_skill_score=soft_skill_score,
+                global_karma=0,
             )
-            metric = (await session.scalars(upsert_stmt)).one()
-            await session.commit()
-        return metric
+            .on_conflict_do_update(
+                index_elements=[UserMetric.user_id],
+                set_={
+                    "soft_skill_score": soft_skill_score,
+                    "updated_at": func.now(),
+                },
+            )
+            .returning(UserMetric)
+        )
+        return (await session.scalars(upsert_stmt)).one()
 
-    async def get_user_metric(self, user_id: UUID) -> UserMetric | None:
+    async def get_user_metric(self, user_id: UUID, session: AsyncSession) -> UserMetric | None:
         """Возвращает общие показатели пользователя (Soft Skills и Karma)."""
-        async with AsyncSessionLocal() as session:
-            return await session.get(UserMetric, user_id)
+        return await session.get(UserMetric, user_id)
 
-    async def list_user_skill_metrics(self, user_id: UUID) -> list[tuple[UserSkillMetric, str]]:
+    async def list_user_skill_metrics(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> list[tuple[UserSkillMetric, str]]:
         """Возвращает список метрик навыков пользователя вместе с названием навыка."""
         query = (
             select(UserSkillMetric, SkillTag.name)
@@ -201,14 +223,14 @@ class PostgresMetricRepository:
             .where(UserSkillMetric.user_id == user_id)
             .order_by(UserSkillMetric.completed_sessions_count.desc(), SkillTag.name.asc())
         )
-        async with AsyncSessionLocal() as session:
-            rows = (await session.execute(query)).all()
+        rows = (await session.execute(query)).all()
         return [(metric, skill_name) for metric, skill_name in rows]
 
     async def get_user_skill_metric(
         self,
         user_id: UUID,
         skill_tag_id: UUID,
+        session: AsyncSession,
     ) -> tuple[UserSkillMetric, str] | None:
         """Возвращает метрику конкретного навыка пользователя и его название."""
         query = (
@@ -219,13 +241,16 @@ class PostgresMetricRepository:
                 UserSkillMetric.skill_tag_id == skill_tag_id,
             )
         )
-        async with AsyncSessionLocal() as session:
-            row = (await session.execute(query)).one_or_none()
+        row = (await session.execute(query)).one_or_none()
         if row is None:
             return None
         return row[0], row[1]
 
-    async def get_session_review_totals(self, user_id: UUID) -> tuple[int, int]:
+    async def get_session_review_totals(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> tuple[int, int]:
         """Возвращает общее число завершённых сессий ментора и опубликованных отзывов."""
         sessions_query = select(func.count(Session.id)).where(
             Session.mentor_id == user_id,
@@ -241,9 +266,8 @@ class PostgresMetricRepository:
                 Review.status == "published",
             )
         )
-        async with AsyncSessionLocal() as session:
-            completed_sessions = int((await session.scalar(sessions_query)) or 0)
-            reviews_count = int((await session.scalar(reviews_query)) or 0)
+        completed_sessions = int((await session.scalar(sessions_query)) or 0)
+        reviews_count = int((await session.scalar(reviews_query)) or 0)
         return completed_sessions, reviews_count
 
 

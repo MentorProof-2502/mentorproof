@@ -1133,6 +1133,7 @@ async def seed_reputation_metrics() -> None:
                 source_type="post",
                 source_id=post_id,
                 idempotency_key=f"post:{post_id}",
+                session=session,
             )
 
         # Karma за демонстрационные комментарии.
@@ -1165,6 +1166,7 @@ async def seed_reputation_metrics() -> None:
                 source_type="comment",
                 source_id=comment_id,
                 idempotency_key=f"comment:{comment_id}",
+                session=session,
             )
 
         # Hard Skills и Soft Skills для демонстрационных наставников.
@@ -1186,12 +1188,13 @@ async def seed_reputation_metrics() -> None:
             mentor_ids.add(mentor_id)
             mentor_skill_pairs.add((mentor_id, skill_id))
 
-    # Все функции репозитория открывают собственные транзакции.
-    for mentor_id, skill_id in mentor_skill_pairs:
-        await metric_repository.recalculate_hard_skill(mentor_id, skill_id)
+        for mentor_id, skill_id in mentor_skill_pairs:
+            await metric_repository.recalculate_hard_skill(mentor_id, skill_id, session=session)
 
-    for mentor_id in mentor_ids:
-        await metric_repository.recalculate_soft_skill(mentor_id)
+        for mentor_id in mentor_ids:
+            await metric_repository.recalculate_soft_skill(mentor_id, session=session)
+
+        await session.commit()
 
     print("Показатели Hard Skills, Soft Skills и Karma обновлены.")
 

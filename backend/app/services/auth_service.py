@@ -51,13 +51,16 @@ async def register_user(data: RegisterRequest, db: AsyncSession) -> UserRecord:
     password_hash = await asyncio.to_thread(hash_password, data.password)
 
     try:
-        return await user_repository.create(
+        user = await user_repository.create(
             email=data.email,
             password_hash=password_hash,
             display_name=data.displayName,
             session=db,
         )
+        await db.commit()
+        return user
     except IntegrityError as err:
+        await db.rollback()
         raise AppError(
             409,
             "EMAIL_ALREADY_EXISTS",

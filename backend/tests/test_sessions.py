@@ -66,7 +66,10 @@ def _set_session_ended_at(session_id: str, ended_at: datetime) -> None:
             await db.execute(
                 update(SessionModel)
                 .where(SessionModel.id == UUID(session_id))
-                .values(ended_at=ended_at)
+                .values(
+                    started_at=ended_at - timedelta(hours=1),
+                    ended_at=ended_at,
+                )
             )
             await db.commit()
 

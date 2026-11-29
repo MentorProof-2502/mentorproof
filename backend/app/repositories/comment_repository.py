@@ -3,8 +3,8 @@
 from uuid import UUID
 
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import AsyncSessionLocal
 from app.models.comment import Comment
 
 
@@ -15,6 +15,7 @@ class PostgresCommentRepository:
         author_id: UUID,
         parent_id: UUID | None,
         content: str,
+        session: AsyncSession,
     ) -> Comment:
         comment = Comment(
             post_id=post_id,
@@ -22,24 +23,21 @@ class PostgresCommentRepository:
             parent_id=parent_id,
             content=content,
         )
-        async with AsyncSessionLocal() as session:
-            session.add(comment)
-            await session.commit()
+        session.add(comment)
+        await session.flush()
         return comment
 
-    async def get_by_id(self, comment_id: UUID) -> Comment | None:
-        async with AsyncSessionLocal() as session:
-            return await session.get(Comment, comment_id)
+    async def get_by_id(self, comment_id: UUID, session: AsyncSession) -> Comment | None:
+        return await session.get(Comment, comment_id)
 
-    async def list_by_post(self, post_id: UUID) -> list[Comment]:
+    async def list_by_post(self, post_id: UUID, session: AsyncSession) -> list[Comment]:
         """Живые комментарии и их удалённые предки в хронологическом порядке."""
         query = (
             select(Comment)
             .where(Comment.post_id == post_id, Comment.status.in_(("published", "deleted")))
             .order_by(Comment.created_at, Comment.id)
         )
-        async with AsyncSessionLocal() as session:
-            comments = list(await session.scalars(query))
+        comments = list(await session.scalars(query))
         by_id = {comment.id: comment for comment in comments}
         published = [comment for comment in comments if comment.status == "published"]
         visible = {comment.id for comment in published}
@@ -53,7 +51,12 @@ class PostgresCommentRepository:
                 parent_id = parent.parent_id
         return [comment for comment in comments if comment.id in visible]
 
-    async def mark_deleted(self, comment_id: UUID, author_id: UUID) -> bool:
+    async def mark_deleted(
+        self,
+        comment_id: UUID,
+        author_id: UUID,
+        session: AsyncSession,
+    ) -> bool:
         query = (
             update(Comment)
             .where(
@@ -64,9 +67,8 @@ class PostgresCommentRepository:
             .values(status="deleted")
             .returning(Comment.id)
         )
-        async with AsyncSessionLocal() as session:
-            deleted_id = await session.scalar(query)
-            await session.commit()
+        deleted_id = await session.scalar(query)
+        await session.flush()
         return deleted_id is not None
 
 

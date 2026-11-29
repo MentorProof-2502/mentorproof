@@ -17,38 +17,41 @@ def _create_review_scenario(status="completed"):
     async def seed():
         suffix = uuid4().hex
 
-        mentor = await user_repository.create(
-            f"mentor-{suffix}@example.com",
-            "unused",
-            "Наставник",
-        )
-        student = await user_repository.create(
-            f"student-{suffix}@example.com",
-            "unused",
-            "Студент",
-        )
-        outsider = await user_repository.create(
-            f"outsider-{suffix}@example.com",
-            "unused",
-            "Посторонний",
-        )
-
-        category = Category(id=uuid4(), name=f"Category-{suffix}")
-        skill = SkillTag(
-            id=uuid4(),
-            category_id=category.id,
-            name=f"Skill-{suffix}",
-        )
-        session = Session(
-            id=uuid4(),
-            mentor_id=mentor.id,
-            student_id=student.id,
-            skill_tag_id=skill.id,
-            topic="Тестовая учебная сессия",
-            status=status,
-        )
-
         async with AsyncSessionLocal() as db:
+            mentor = await user_repository.create(
+                f"mentor-{suffix}@example.com",
+                "unused",
+                "Наставник",
+                session=db,
+            )
+            student = await user_repository.create(
+                f"student-{suffix}@example.com",
+                "unused",
+                "Студент",
+                session=db,
+            )
+            outsider = await user_repository.create(
+                f"outsider-{suffix}@example.com",
+                "unused",
+                "Посторонний",
+                session=db,
+            )
+
+            category = Category(id=uuid4(), name=f"Category-{suffix}")
+            skill = SkillTag(
+                id=uuid4(),
+                category_id=category.id,
+                name=f"Skill-{suffix}",
+            )
+            session = Session(
+                id=uuid4(),
+                mentor_id=mentor.id,
+                student_id=student.id,
+                skill_tag_id=skill.id,
+                topic="Тестовая учебная сессия",
+                status=status,
+            )
+
             db.add_all([category, skill, session])
             await db.commit()
 

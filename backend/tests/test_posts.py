@@ -14,11 +14,13 @@ from app.repositories.user_repository import user_repository
 @pytest.fixture
 def post_api(client):
     async def seed():
-        author = await user_repository.create("member@example.com", "unused", "Участник")
         category = Category(id=uuid4(), name="Программирование")
         other_category = Category(id=uuid4(), name="Математика")
         skill = SkillTag(id=uuid4(), category=category, name="Python")
         async with AsyncSessionLocal() as session:
+            author = await user_repository.create(
+                "member@example.com", "unused", "Участник", session=session
+            )
             session.add_all([category, other_category, skill])
             await session.commit()
         return author, category, other_category, skill

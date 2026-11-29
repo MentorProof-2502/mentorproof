@@ -320,14 +320,18 @@ async def complete_session(
 
     session_obj.status = "completed"
     session_obj.ended_at = datetime.now(UTC)
+    session_obj.completed_by_id = current_user.id
     if skill_changed:
         session_obj = await session_repository.reload_session(session_obj, db)
-    await db.commit()
+    else:
+        await db.flush()
 
     await metric_service.recalculate_mentor_metrics(
         session_obj.mentor_id,
         session_obj.skill_tag_id,
+        db,
     )
+    await db.commit()
     return _format_session(session_obj)
 
 
@@ -349,6 +353,13 @@ async def dispute_session(
             409,
             "INVALID_STATE_TRANSITION",
             "Оспорить можно только завершённое занятие",
+        )
+
+    if session_obj.completed_by_id == current_user.id:
+        raise AppError(
+            403,
+            "SELF_DISPUTE_FORBIDDEN",
+            "Оспорить завершение может только второй участник занятия",
         )
 
     if session_obj.ended_at is None:
@@ -374,10 +385,11 @@ async def dispute_session(
     if session_obj.review is not None:
         session_obj.review.status = "under_review"
 
-    await db.commit()
-
+    await db.flush()
     await metric_service.recalculate_mentor_metrics(
         session_obj.mentor_id,
         session_obj.skill_tag_id,
+        db,
     )
+    await db.commit()
     return _format_session(session_obj)
