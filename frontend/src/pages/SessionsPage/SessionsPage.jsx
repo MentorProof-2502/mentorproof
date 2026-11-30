@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { getSkills } from "../../api/postsApi.js";
+import { createSession, getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
 import { createSessionReview, getSessionReview } from "../../api/reviewsApi.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import SessionCard from "../../components/SessionCard/SessionCard.jsx";
@@ -35,6 +36,9 @@ const NEXT_STATUS = {
 function SessionsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedMentorId = searchParams.get("mentorId");
+  const requestedSkillId = searchParams.get("skillId") || "";
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
   const [sessions, setSessions] = useState([]);
@@ -81,6 +85,16 @@ function SessionsPage() {
     const timer = window.setTimeout(load, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  function closeProposal() {
+    setSearchParams({}, { replace: true });
+  }
+
+  function handleSessionCreated(created) {
+    setSessions((items) => [created, ...items]);
+    setNotice("Предложение занятия отправлено.");
+    closeProposal();
+  }
 
   async function action(session, actionName, payload) {
     const nextStatus = NEXT_STATUS[actionName];
@@ -225,6 +239,14 @@ function SessionsPage() {
       </div>
       {notice && <div className="page-toast visible" role="status">{notice}</div>}
       {modal?.type === "review" && <ReviewModal onClose={() => setModal(null)} onSubmit={(payload) => submitReview(modal.session, payload, modal.isMock)} session={modal.session} />}
+      {requestedMentorId && (
+        <SessionProposalModal
+          initialSkillId={requestedSkillId}
+          mentorId={requestedMentorId}
+          onClose={closeProposal}
+          onCreated={handleSessionCreated}
+        />
+      )}
       {modal && modal.type !== "review" && <SessionModal mode={modal} onAction={action} onClose={() => setModal(null)} />}
     </div>
   );
@@ -276,6 +298,92 @@ function SessionModal({ mode, onAction, onClose }) {
         <div className="session-modal__footer">
           <button className="quiet" onClick={onClose} type="button">Отмена</button>
           <button type="submit">Подтвердить</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function SessionProposalModal({ mentorId, initialSkillId, onClose, onCreated }) {
+  const [skills, setSkills] = useState([]);
+  const [skillId, setSkillId] = useState(initialSkillId);
+  const [topic, setTopic] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSkills({ limit: 100 })
+      .then((data) => {
+        if (!cancelled) setSkills(data?.items || []);
+      })
+      .catch((requestError) => {
+        if (!cancelled) setError(requestError.message || "Не удалось загрузить навыки.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    setIsSaving(true);
+    setError("");
+    try {
+      const created = await createSession({
+        mentorId,
+        skillId,
+        topic: topic.trim(),
+        message: message.trim() || undefined,
+      });
+      onCreated(created);
+    } catch (requestError) {
+      setError(requestError.message || "Не удалось предложить занятие.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="session-modal__overlay" onMouseDown={onClose}>
+      <form className="session-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+        <div className="session-modal__header">
+          <h2>Предложить занятие</h2>
+          <button aria-label="Закрыть" onClick={onClose} type="button">×</button>
+        </div>
+        <label>
+          Навык
+          <select required value={skillId} onChange={(event) => setSkillId(event.target.value)}>
+            <option value="">Выберите навык</option>
+            {skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}
+          </select>
+        </label>
+        <label>
+          Тема занятия
+          <input
+            maxLength={255}
+            placeholder="Например, разбор архитектуры React-приложения"
+            required
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+          />
+        </label>
+        <label>
+          Сообщение
+          <textarea
+            maxLength={10000}
+            placeholder="Расскажите, что хотите разобрать"
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+        </label>
+        {error && <p className="session-modal__error" role="alert">{error}</p>}
+        <div className="session-modal__footer">
+          <button className="quiet" onClick={onClose} type="button">Отмена</button>
+          <button disabled={isSaving} type="submit">
+            {isSaving ? "Отправляем…" : "Предложить"}
+          </button>
         </div>
       </form>
     </div>

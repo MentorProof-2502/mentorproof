@@ -311,11 +311,13 @@ function MainPage() {
                       <PostCard
                         key={post.id}
                         post={post}
-                        onContact={(selectedPost) =>
-                          showIntegrationNotice(
-                            `Сообщение для ${selectedPost.author} будет доступно после подключения личных сообщений.`,
-                          )
-                        }
+                        onContact={(selectedPost) => {
+                          if (!currentUser) {
+                            navigate("/login");
+                            return;
+                          }
+                          navigate(`/messages?userId=${encodeURIComponent(selectedPost.authorId)}`);
+                        }}
                       />
                     ))
                   ) : (
@@ -345,7 +347,7 @@ function MainPage() {
                 activeSkill={activeSkill}
                 onSkillChange={selectSkill}
                 onReset={resetFilters}
-                onShowNotice={showIntegrationNotice}
+                onBrowseSessions={() => navigate(currentUser ? "/sessions" : "/login")}
               />
             </div>
           </div>

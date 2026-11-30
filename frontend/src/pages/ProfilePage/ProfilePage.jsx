@@ -387,7 +387,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                 <div className="public-profile-actions">
                   <button
                     type="button"
-                    onClick={() => setNotice("Создание занятия будет подключено отдельной задачей.")}
+                    onClick={() => navigate(`/sessions?mentorId=${encodeURIComponent(profile.id)}`)}
                   >
                     Предложить занятие
                   </button>

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import Icon from "../ui/Icon.jsx";
 import "./feed-sidebar.css";
 
-function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onShowNotice }) {
+function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onBrowseSessions }) {
   return (
     <aside
       className="feed-sidebar"
@@ -56,7 +56,7 @@ function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onShow
         <p>СЛЕДУЮЩИЙ ШАГ</p>
         <h2>Найдите человека для практики</h2>
         <span>Откройте обсуждение или напишите его автору.</span>
-        <button type="button" onClick={() => onShowNotice("Подбор занятий будет подключён отдельной задачей.")}>Посмотреть занятия</button>
+        <button type="button" onClick={onBrowseSessions}>Посмотреть занятия</button>
       </section>
     </aside>
   );
