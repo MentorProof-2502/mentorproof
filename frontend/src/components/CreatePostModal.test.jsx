@@ -17,18 +17,26 @@ function jsonResponse(body, status = 200) {
 }
 
 describe("CreatePostModal", () => {
-  it("загружает хабы и навыки и отправляет публикацию по контракту API", async () => {
+  it("загружает хабы и навыки по категории, поддерживает поиск и отправляет публикацию", async () => {
     const onClose = vi.fn();
     const onCreated = vi.fn();
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options = {}) => {
       const path = String(url);
 
       if (path.endsWith("/categories")) {
-        return jsonResponse([{ id: "cat-1", name: "Программирование" }]);
+        return jsonResponse([
+          { id: "cat-1", name: "Программирование" },
+          { id: "cat-2", name: "Дизайн" },
+        ]);
       }
 
       if (path.includes("/skills")) {
-        return jsonResponse({ items: [{ id: "skill-1", name: "React" }] });
+        return jsonResponse({
+          items: [
+            { id: "skill-1", name: "React" },
+            { id: "skill-2", name: "Python" },
+          ],
+        });
       }
 
       if (path.endsWith("/posts") && options.method === "POST") {
@@ -40,11 +48,27 @@ describe("CreatePostModal", () => {
 
     render(<CreatePostModal onClose={onClose} onCreated={onCreated} />);
 
-    expect(await screen.findByRole("option", { name: "Программирование" })).toBeInTheDocument();
+    const hubInput = screen.getByLabelText("Хаб");
+    await waitFor(() => expect(hubInput).not.toBeDisabled());
 
-    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-1" } });
-    fireEvent.change(screen.getByLabelText("Навык"), { target: { value: "React" } });
-    fireEvent.click(await screen.findByRole("button", { name: "React" }));
+    fireEvent.focus(hubInput);
+    fireEvent.change(hubInput, { target: { value: "Програм" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Программирование" }));
+    expect(hubInput).toHaveValue("Программирование");
+
+    const skillInput = screen.getByLabelText("Навык");
+    await waitFor(() => expect(skillInput).not.toBeDisabled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("categoryId=cat-1"),
+      expect.any(Object),
+    );
+
+    fireEvent.focus(skillInput);
+    expect(await screen.findByRole("option", { name: "Python" })).toBeInTheDocument();
+    fireEvent.change(skillInput, { target: { value: "Rea" } });
+    fireEvent.click(screen.getByRole("option", { name: "React" }));
+    expect(skillInput).toHaveValue("React");
+
     fireEvent.change(screen.getByLabelText("Заголовок"), {
       target: { value: "Как начать с React" },
     });
@@ -69,14 +93,24 @@ describe("CreatePostModal", () => {
   });
 
   it("не отправляет форму без выбранного навыка", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      jsonResponse([{ id: "cat-1", name: "Программирование" }]),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).endsWith("/categories")) {
+        return jsonResponse([{ id: "cat-1", name: "Программирование" }]);
+      }
+      if (String(url).includes("/skills")) {
+        return jsonResponse({ items: [{ id: "skill-1", name: "React" }] });
+      }
+      return jsonResponse({}, 404);
+    });
 
     render(<CreatePostModal onClose={vi.fn()} />);
 
-    await screen.findByRole("option", { name: "Программирование" });
-    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-1" } });
+    const hubInput = screen.getByLabelText("Хаб");
+    await waitFor(() => expect(hubInput).not.toBeDisabled());
+    expect(screen.getByLabelText("Навык")).toBeDisabled();
+
+    fireEvent.focus(hubInput);
+    fireEvent.click(await screen.findByRole("option", { name: "Программирование" }));
     fireEvent.change(screen.getByLabelText("Заголовок"), {
       target: { value: "Заголовок" },
     });
@@ -103,13 +137,19 @@ describe("CreatePostModal", () => {
     });
 
     render(<CreatePostModal onClose={vi.fn()} />);
-    await screen.findByRole("option", { name: "Программирование" });
-    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-1" } });
-    fireEvent.change(screen.getByLabelText("Навык"), { target: { value: "React" } });
-    fireEvent.click(await screen.findByRole("button", { name: "React" }));
-    expect(screen.getByLabelText("Навык")).toHaveValue("React");
+    const hubInput = screen.getByLabelText("Хаб");
+    await waitFor(() => expect(hubInput).not.toBeDisabled());
 
-    fireEvent.change(screen.getByLabelText("Хаб"), { target: { value: "cat-2" } });
-    expect(screen.getByLabelText("Навык")).toHaveValue("");
+    fireEvent.focus(hubInput);
+    fireEvent.click(await screen.findByRole("option", { name: "Программирование" }));
+
+    const skillInput = screen.getByLabelText("Навык");
+    fireEvent.focus(skillInput);
+    fireEvent.click(await screen.findByRole("option", { name: "React" }));
+    expect(skillInput).toHaveValue("React");
+
+    fireEvent.focus(hubInput);
+    fireEvent.click(await screen.findByRole("option", { name: "Математика" }));
+    expect(skillInput).toHaveValue("");
   });
 });

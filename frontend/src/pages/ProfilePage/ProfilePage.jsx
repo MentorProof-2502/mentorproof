@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   getAccessToken,
@@ -12,9 +11,18 @@ import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import SkillMetricCard from "../../components/SkillMetricCard/SkillMetricCard.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { getUserReviews } from "../../api/reviewsApi.js";
 import { getUserMetrics } from "../../api/metricsApi.js";
 import "./ProfilePage.css";
+
+function pluralizeRu(count, one, few, many) {
+  const n = Math.abs(Number(count) || 0);
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  const mod10 = n % 10;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
 
 const EMPTY_PROFILE = {
   id: "",
@@ -91,12 +99,6 @@ function Rating({ value }) {
   return <span className="rating-value"><b>{value.toFixed(1)}</b> / 5</span>;
 }
 
-function ReviewScore({ label, value }) {
-  if (value == null) return <span>{label} <b className="review-score">Нет оценки</b></span>;
-  const tone = value <= 2 ? "low" : value <= 4 ? "medium" : "high";
-  return <span>{label} <b className={`review-score review-score--${tone}`}>{value}/5</b></span>;
-}
-
 function navigateTo(path) {
   window.location.assign(path);
 }
@@ -111,8 +113,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState("");
-  const [reviews, setReviews] = useState([]);
-  const [reviewsUnavailable, setReviewsUnavailable] = useState(false);
   const [metricsUnavailable, setMetricsUnavailable] = useState(false);
   const [formValues, setFormValues] = useState({
     displayName: "",
@@ -209,27 +209,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
     if (!profile?.id) return undefined;
     let isCancelled = false;
 
-    getUserReviews(profile.id)
-      .then((items) => {
-        if (!isCancelled) {
-          setReviewsUnavailable(false);
-          setReviews(items);
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          setReviews([]);
-          setReviewsUnavailable(error?.status === 404);
-        }
-      });
-
-    return () => { isCancelled = true; };
-  }, [profile?.id]);
-
-  useEffect(() => {
-    if (!profile?.id) return undefined;
-    let isCancelled = false;
-
     getUserMetrics(profile.id)
       .then((metrics) => {
         if (!isCancelled) {
@@ -307,6 +286,9 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   const headerUser = isOwnProfile && profile ? profile : viewer;
   const isViewingOwnProfile = isOwnProfile || Boolean(profile?.id && viewer?.id === profile.id);
   const hasAuthenticatedViewer = Boolean(getAccessToken());
+  const practicedSkills = profile
+    ? profile.skills.filter((skill) => skill.completedSessionsCount !== 0)
+    : [];
 
   return (
     <div className="profile-page">
@@ -389,12 +371,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                 <div className="public-profile-actions">
                   <button
                     type="button"
-                    onClick={() => navigate(`/sessions?mentorId=${encodeURIComponent(profile.id)}`)}
-                  >
-                    Предложить занятие
-                  </button>
-                  <button
-                    type="button"
                     onClick={() =>
                       navigate(`/messages?userId=${encodeURIComponent(profile.id)}`)
                     }
@@ -443,7 +419,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     Ссылка на аватар
                     <input
                       name="avatarUrl"
-                      type="url"
+                      type="text"
                       value={formValues.avatarUrl}
                       onChange={updateForm}
                       placeholder="https://example.com/avatar.jpg"
@@ -489,10 +465,10 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     <h2 id="skills-title">Навыки и оценки</h2>
                   </div>
                   {metricsUnavailable && <p className="reviews-demo-note">Показатели пока недоступны: сервис метрик ещё не подключён.</p>}
-                  {profile.skills.length > 0 ? (
+                  {practicedSkills.length > 0 ? (
                     <div className="skill-list">
-                      {profile.skills.map((skill, index) => (
-                        <SkillMetricCard key={skill.name} skill={skill} tone={(index % 4) + 1} />
+                      {practicedSkills.map((skill) => (
+                        <SkillMetricCard key={skill.name} skill={skill} />
                       ))}
                     </div>
                   ) : (
@@ -500,43 +476,30 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   )}
                 </section>
 
-                <section className="profile-card reviews-card" aria-labelledby="reviews-title">
-                  <div className="card-heading">
-                    <p>ПОДТВЕРЖДЁННАЯ ПРАКТИКА</p>
-                    <h2 id="reviews-title">Отзывы после занятий</h2>
-                  </div>
-                  {reviewsUnavailable && <p className="reviews-demo-note">Отзывы пока недоступны: сервис отзывов ещё не подключён.</p>}
-                  {reviews.length > 0 ? (
-                    <ul className="reviews-list">
-                      {reviews.map((review) => (
-                        <li key={review.id}>
-                          <div className="review-item__top">
-                            {review.learner?.id || review.learnerId || review.author?.id || review.authorId ? (
-                              <Link to={`/users/${review.learner?.id || review.learnerId || review.author?.id || review.authorId}`}>{review.learner?.displayName || review.learnerName || review.author?.displayName || "Ученик"}</Link>
-                            ) : (
-                              <strong>{review.learner?.displayName || review.learnerName || review.author?.displayName || "Ученик"}</strong>
-                            )}
-                            <time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time>
-                          </div>
-                          <p className="review-item__skill">{review.skill?.name || review.skillName || "Навык"}</p>
-                          <div className="review-item__scores">
-                            <ReviewScore label="Знания" value={review.scores?.knowledge ?? review.knowledgeScore} />
-                            <ReviewScore label="Коммуникация" value={review.scores?.communication ?? review.communicationScore} />
-                            <ReviewScore label="Результат" value={review.scores?.effectiveness ?? review.effectivenessScore ?? review.outcomeScore} />
-                          </div>
-                          {review.comment && <p className="review-item__comment">{review.comment}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="profile-bio">Отзывов после занятий пока нет.</p>}
-                </section>
+                <button
+                  className="profile-reviews-link"
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      isOwnProfile
+                        ? "/profile/reviews"
+                        : `/users/${encodeURIComponent(profile.id)}/reviews`,
+                    )
+                  }
+                >
+                  <span>Отзывы после занятий ({profile.stats.reviewsCount})</span>
+                  <span aria-hidden="true">→</span>
+                </button>
               </div>
 
               <aside className="profile-sidebar" aria-label="Репутация профиля">
                 <section className="profile-card reputation-card">
                   <p className="sidebar-label">SOFT SKILLS</p>
                   <Rating value={profile.softSkills.averageScore} />
-                  <small>На основе {profile.softSkills.reviewsCount} отзывов после занятий</small>
+                  <small>
+                    На основе {profile.softSkills.reviewsCount}{" "}
+                    {pluralizeRu(profile.softSkills.reviewsCount, "отзыва", "отзывов", "отзывов")} после занятий
+                  </small>
                 </section>
                 <section className="profile-card reputation-card karma-card">
                   <p className="sidebar-label">ГЛОБАЛЬНАЯ КАРМА</p>
@@ -550,13 +513,26 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                   <strong>Общая статистика</strong>
                   <div className="practice-metrics">
                     <span>
-                      <b>{profile.stats.completedSessionsCount}</b> завершённых занятий
+                      <b>{profile.stats.completedSessionsCount}</b>{" "}
+                      {pluralizeRu(
+                        profile.stats.completedSessionsCount,
+                        "завершённое занятие",
+                        "завершённых занятия",
+                        "завершённых занятий",
+                      )}
                     </span>
                     <span>
-                      <b>{profile.stats.reviewsCount}</b> отзывов
+                      <b>{profile.stats.reviewsCount}</b>{" "}
+                      {pluralizeRu(profile.stats.reviewsCount, "отзыв", "отзыва", "отзывов")}
                     </span>
                     <span>
-                      <b>{profile.stats.uniqueLearnersCount}</b> уникальных учеников
+                      <b>{profile.stats.uniqueLearnersCount}</b>{" "}
+                      {pluralizeRu(
+                        profile.stats.uniqueLearnersCount,
+                        "уникальный ученик",
+                        "уникальных ученика",
+                        "уникальных учеников",
+                      )}
                     </span>
                   </div>
                 </section>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getCategories, getPosts, getSkills } from "../../api/postsApi.js";
 import CategoryTabs from "../../components/CategoryTabs/CategoryTabs.jsx";
 import CreatePostModal from "../../components/CreatePostModal.jsx";
@@ -38,11 +38,21 @@ function formatPostDate(value) {
   }).format(date);
 }
 
+function pluralizeRu(count, one, few, many) {
+  const mod100 = count % 100;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  const mod10 = count % 10;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
 function toPostCard(post, categoryNames, skillNames, index) {
   const authorName = post.author?.displayName || "Неизвестный пользователь";
   return {
     id: post.id,
     authorId: post.author?.id,
+    avatarUrl: post.author?.avatarUrl || "",
     categoryId: post.categoryId,
     category: categoryNames.get(post.categoryId) || "Хаб",
     skillId: post.skillId,
@@ -59,10 +69,13 @@ function toPostCard(post, categoryNames, skillNames, index) {
 
 function MainPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const auth = useAuth();
   const isAuthLoading = Boolean(auth?.isLoading);
   const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("all");
+  const [activeCategory, setActiveCategory] = useState(
+    () => searchParams.get("categoryId") || "all",
+  );
   const [activeSkill, setActiveSkill] = useState("all");
   const [categories, setCategories] = useState([ALL_CATEGORY]);
   const [skills, setSkills] = useState([ALL_SKILL]);
@@ -100,7 +113,7 @@ function MainPage() {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([getCategories(), getSkills()])
+    Promise.all([getCategories(), getSkills({ limit: 100 })])
       .then(([categoryItems, skillPage]) => {
         if (cancelled) return;
         setCategories([ALL_CATEGORY, ...(Array.isArray(categoryItems) ? categoryItems : [])]);
@@ -170,6 +183,7 @@ function MainPage() {
     setFeedError("");
     setActiveCategory(categoryId);
     setActiveSkill("all");
+    setSearchParams(categoryId && categoryId !== "all" ? { categoryId } : {}, { replace: true });
   }
 
   function resetFilters() {
@@ -178,6 +192,7 @@ function MainPage() {
     setQuery("");
     setActiveCategory("all");
     setActiveSkill("all");
+    setSearchParams({}, { replace: true });
   }
 
   function selectSkill(skillId) {
@@ -286,7 +301,11 @@ function MainPage() {
                     <p className="section-kicker">СВЕЖИЕ ВОПРОСЫ</p>
                     <h2 id="feed-list-title">Обсуждения в хабах</h2>
                   </div>
-                  <span>{posts.length} тем</span>
+                  <span>
+                    {nextCursor
+                      ? `Показано ${posts.length}`
+                      : `${posts.length} ${pluralizeRu(posts.length, "тема", "темы", "тем")}`}
+                  </span>
                 </div>
 
                 <div className="feed-list" aria-live="polite" aria-busy={isLoading}>
@@ -351,7 +370,6 @@ function MainPage() {
                 activeSkill={activeSkill}
                 onSkillChange={selectSkill}
                 onReset={resetFilters}
-                onBrowseSessions={() => navigate(currentUser ? "/sessions" : "/login")}
               />
             </div>
           </div>

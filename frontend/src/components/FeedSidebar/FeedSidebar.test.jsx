@@ -12,7 +12,6 @@ afterEach(cleanup);
 describe("FeedSidebar", () => {
   it("отображает персональную панель и передаёт выбор навыка", () => {
     const onSkillChange = vi.fn();
-    const onBrowseSessions = vi.fn();
 
     render(
       <FeedSidebar
@@ -21,7 +20,6 @@ describe("FeedSidebar", () => {
         activeSkill="all"
         onSkillChange={onSkillChange}
         onReset={vi.fn()}
-        onBrowseSessions={onBrowseSessions}
       />,
     );
 
@@ -30,8 +28,6 @@ describe("FeedSidebar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "JavaScript" }));
     expect(onSkillChange).toHaveBeenCalledWith("javascript");
-
-    fireEvent.click(screen.getByRole("button", { name: "Посмотреть занятия" }));
-    expect(onBrowseSessions).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Посмотреть занятия" })).not.toBeInTheDocument();
   });
 });

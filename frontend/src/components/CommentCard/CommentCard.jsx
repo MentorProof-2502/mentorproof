@@ -1,5 +1,6 @@
+import { Link, useInRouterContext } from "react-router-dom";
 import Avatar from "../Avatar/Avatar.jsx";
-import Icon from "../ui/Icon.jsx";
+import Logo from "../Logo/Logo.jsx";
 import "./CommentCard.css";
 
 function formatDate(dateString) {
@@ -17,11 +18,14 @@ function CommentCard({
   comment,
   currentUserId,
   onReply,
+  onContact,
   onDelete,
   onToggleReaction,
   disabled = false,
 }) {
+  const inRouter = useInRouterContext();
   const author = comment.author || {};
+  const authorId = author.id || comment.authorId;
 
   const authorName =
     author.displayName ||
@@ -36,6 +40,16 @@ function CommentCard({
   const isDeleted = comment.status === "deleted";
 
   const commentText = comment.content || comment.text;
+  const profilePath = authorId ? `/users/${encodeURIComponent(authorId)}` : null;
+
+  const avatarNode = (
+    <Avatar
+      src={author.avatarUrl}
+      name={authorName}
+      size={34}
+      className="comment-card__avatar"
+    />
+  );
 
   return (
     <article
@@ -43,17 +57,42 @@ function CommentCard({
         comment.parentId ? "comment-card--reply" : ""
       }`}
     >
-      <Avatar
-        src={author.avatarUrl}
-        name={authorName}
-        size={34}
-        className="comment-card__avatar"
-      />
+      {profilePath ? (
+        inRouter ? (
+          <Link
+            className="comment-card__avatar-link"
+            to={profilePath}
+            aria-label={`Профиль: ${authorName}`}
+          >
+            {avatarNode}
+          </Link>
+        ) : (
+          <a
+            className="comment-card__avatar-link"
+            href={profilePath}
+            aria-label={`Профиль: ${authorName}`}
+          >
+            {avatarNode}
+          </a>
+        )
+      ) : (
+        avatarNode
+      )}
 
       <div className="comment-card__content">
 
         <div className="comment-card__meta">
-          <strong>{authorName}</strong>
+          <strong>
+            {profilePath ? (
+              inRouter ? (
+                <Link to={profilePath}>{authorName}</Link>
+              ) : (
+                <a href={profilePath}>{authorName}</a>
+              )
+            ) : (
+              authorName
+            )}
+          </strong>
           <time>{formatDate(comment.createdAt)}</time>
         </div>
 
@@ -72,14 +111,15 @@ function CommentCard({
 
             <button
               type="button"
-              className={`comment-card__action ${
+              className={`comment-card__action comment-card__reaction ${
                 comment.isReacted ? "active" : ""
               }`}
               onClick={onToggleReaction}
               disabled={disabled}
               aria-pressed={Boolean(comment.isReacted)}
+              title="Отметить ответ репкой (+к карме автора)"
             >
-              <Icon name="spark" size={14} /> Полезно <span>{comment.reactionsCount ?? comment.reactions ?? 0}</span>
+              <Logo size={15} className="comment-card__turnip" /> +Репка <span>{comment.reactionsCount ?? comment.reactions ?? 0}</span>
             </button>
 
             <button
@@ -89,6 +129,16 @@ function CommentCard({
             >
               Ответить
             </button>
+
+            {!isOwnComment && onContact && (
+              <button
+                type="button"
+                className="comment-card__action"
+                onClick={onContact}
+              >
+                Написать
+              </button>
+            )}
 
             {isOwnComment && (
               <button

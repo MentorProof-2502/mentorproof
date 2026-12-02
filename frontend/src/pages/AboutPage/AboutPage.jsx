@@ -60,8 +60,17 @@ function AboutPage() {
             превращают совместную практику в доказуемые навыки.
           </span>
           <div className="about-hero__actions">
-            <Link to="/register">Присоединиться к сообществу</Link>
-            <Link className="about-hero__secondary" to="/hubs">Посмотреть ленту</Link>
+            {auth?.isAuthenticated ? (
+              <>
+                <Link to="/hubs">Перейти в хабы</Link>
+                <Link className="about-hero__secondary" to="/profile">Мой профиль</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/register">Присоединиться к сообществу</Link>
+                <Link className="about-hero__secondary" to="/hubs">Посмотреть ленту</Link>
+              </>
+            )}
           </div>
         </section>
 
@@ -110,8 +119,8 @@ function AboutPage() {
             <h2 id="status-title">Мы развиваем MVP открыто и поэтапно</h2>
           </div>
           <p>
-            Уже доступны регистрация, вход, профиль пользователя и каталог навыков. Лента,
-            обсуждения, занятия, отзывы и показатели постепенно подключаются к платформе.
+            Уже работают тематические хабы с вопросами и комментариями, личная переписка,
+            проведение занятий, отзывы и три независимые шкалы репутации: Hard Skills, Soft Skills и глобальная карма.
           </p>
         </section>
       </main>

@@ -156,7 +156,7 @@ describe("ProfilePage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Редактировать профиль" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Предложить занятие" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Предложить занятие" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Написать" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Войти" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Рабочее пространство" })).not.toBeInTheDocument();

@@ -10,12 +10,12 @@ describe("CommentCard", () => {
   it("показывает счётчик и передаёт действие реакции", () => {
     const onToggleReaction = vi.fn();
     render(<CommentCard comment={comment} disabled={false} onToggleReaction={onToggleReaction} />);
-    fireEvent.click(screen.getByRole("button", { name: /Полезно 3/ }));
+    fireEvent.click(screen.getByRole("button", { name: /\+Репка 3/ }));
     expect(onToggleReaction).toHaveBeenCalledOnce();
   });
 
   it("блокирует реакцию, когда действие недоступно", () => {
     render(<CommentCard comment={comment} disabled onToggleReaction={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /Полезно 3/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /\+Репка 3/ })).toBeDisabled();
   });
 });

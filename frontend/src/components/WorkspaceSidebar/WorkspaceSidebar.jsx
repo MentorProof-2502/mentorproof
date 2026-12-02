@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { getCategories } from "../../api/postsApi.js";
 import "./workspace-sidebar.css";
 
 const workspaceItems = [
@@ -6,7 +8,11 @@ const workspaceItems = [
   { label: "Мои занятия", href: "/sessions", icon: "book" },
 ];
 
-const hubItems = ["Аналитика данных", "Разработка", "Карьера и рост"];
+const fallbackHubItems = [
+  { id: "", name: "Программирование" },
+  { id: "", name: "Дизайн" },
+  { id: "", name: "Аналитика данных" },
+];
 
 function SidebarIcon({ name }) {
   const paths = {
@@ -24,6 +30,25 @@ function SidebarIcon({ name }) {
 }
 
 export default function WorkspaceSidebar({ activeItem = "Хабы" }) {
+  const [hubItems, setHubItems] = useState(fallbackHubItems);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCategories()
+      .then((items) => {
+        if (cancelled || !Array.isArray(items) || items.length === 0) return;
+        const mainHubs = items.filter((item) => item.name !== "Другое");
+        if (mainHubs.length > 0) {
+          setHubItems(mainHubs);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <aside className="workspace-sidebar" aria-label="Рабочее пространство">
       <div>
@@ -46,12 +71,16 @@ export default function WorkspaceSidebar({ activeItem = "Хабы" }) {
           })}
         </nav>
 
-        <p className="workspace-sidebar__label workspace-sidebar__hubs-label">Мои хабы</p>
-        <nav className="workspace-sidebar__nav" aria-label="Мои хабы">
+        <p className="workspace-sidebar__label workspace-sidebar__hubs-label">Направления</p>
+        <nav className="workspace-sidebar__nav" aria-label="Направления">
           {hubItems.map((hub) => (
-            <a className="workspace-sidebar__link" href="/hubs#hubs" key={hub}>
+            <a
+              className="workspace-sidebar__link"
+              href={hub.id ? `/hubs?categoryId=${encodeURIComponent(hub.id)}#hubs` : "/hubs#hubs"}
+              key={hub.id || hub.name}
+            >
               <span className="workspace-sidebar__hash" aria-hidden="true">#</span>
-              <span>{hub}</span>
+              <span>{hub.name}</span>
             </a>
           ))}
         </nav>

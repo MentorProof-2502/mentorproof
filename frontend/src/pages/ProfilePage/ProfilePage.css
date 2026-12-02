@@ -78,3 +78,28 @@
 .review-score--medium { color: #816218; background: #f7edcc; }
 .review-score--high { color: #336b43; background: #e1f0e2; }
 .review-item__comment { margin: 10px 0 0; font-size: 11px; line-height: 1.45; }
+
+.profile-reviews-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd9ca;
+  border-radius: 7px;
+  color: var(--profile-accent);
+  background: var(--profile-surface);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 7px rgba(30, 52, 39, .035);
+  transition: border-color .15s, background .15s;
+}
+
+.profile-reviews-link:hover {
+  border-color: var(--profile-accent);
+  background: var(--profile-green-soft);
+}
