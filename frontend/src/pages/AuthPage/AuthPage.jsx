@@ -354,8 +354,7 @@ function AuthPage({ initialMode = "login", navigate = null }) {
       <footer className="auth-footer">
         <span>© Репка, 2026</span>
         <nav aria-label="Служебные ссылки">
-          <a href="/">Правила сообщества</a>
-          <a href="/">Помощь с регистрацией ↗</a>
+          <a href="/about">О проекте</a>
         </nav>
       </footer>
     </div>

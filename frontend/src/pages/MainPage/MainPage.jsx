@@ -60,6 +60,7 @@ function toPostCard(post, categoryNames, skillNames, index) {
 function MainPage() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const isAuthLoading = Boolean(auth?.isLoading);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [activeSkill, setActiveSkill] = useState("all");
@@ -228,7 +229,7 @@ function MainPage() {
 
   return (
     <div className="main-page">
-      <Header user={currentUser} onLogout={handleLogout} />
+      <Header user={currentUser} onLogout={handleLogout} isAuthLoading={isAuthLoading} />
 
       <div className={currentUser ? "main-workspace" : "main-workspace main-workspace--guest"}>
         {currentUser && <WorkspaceSidebar activeItem="Хабы" />}
@@ -247,10 +248,15 @@ function MainPage() {
               <button
                 className="create-post-button"
                 type="button"
+                disabled={isAuthLoading}
                 onClick={() => (currentUser ? setIsCreateOpen(true) : navigate("/login"))}
               >
                 <span aria-hidden="true">+</span>{" "}
-                {currentUser ? "Задать вопрос" : "Войти, чтобы задать вопрос"}
+                {isAuthLoading
+                  ? "Проверяем вход…"
+                  : currentUser
+                    ? "Задать вопрос"
+                    : "Войти, чтобы задать вопрос"}
               </button>
             </section>
 
@@ -305,11 +311,13 @@ function MainPage() {
                       <PostCard
                         key={post.id}
                         post={post}
-                        onContact={(selectedPost) =>
-                          showIntegrationNotice(
-                            `Сообщение для ${selectedPost.author} будет доступно после подключения личных сообщений.`,
-                          )
-                        }
+                        onContact={(selectedPost) => {
+                          if (!currentUser) {
+                            navigate("/login");
+                            return;
+                          }
+                          navigate(`/messages?userId=${encodeURIComponent(selectedPost.authorId)}`);
+                        }}
                       />
                     ))
                   ) : (
@@ -339,7 +347,7 @@ function MainPage() {
                 activeSkill={activeSkill}
                 onSkillChange={selectSkill}
                 onReset={resetFilters}
-                onShowNotice={showIntegrationNotice}
+                onBrowseSessions={() => navigate(currentUser ? "/sessions" : "/login")}
               />
             </div>
           </div>

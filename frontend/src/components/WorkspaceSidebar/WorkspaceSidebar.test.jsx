@@ -13,7 +13,9 @@ describe("WorkspaceSidebar", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Хабы" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Сообщения" })).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Правила и помощь" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Мои занятия" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "О проекте" })).toHaveAttribute("href", "/about");
+    expect(screen.queryByRole("link", { name: "Каталог навыков" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Моё резюме" })).not.toBeInTheDocument();
   });
 });

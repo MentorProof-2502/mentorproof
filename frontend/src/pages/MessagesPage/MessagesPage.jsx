@@ -90,6 +90,14 @@ function MessagesPage() {
 
   const messagesEndRef = useRef(null);
 
+  async function handleLogout() {
+    try {
+      await auth?.logout?.();
+    } finally {
+      navigate("/about");
+    }
+  }
+
   const selectedConversation = conversationId
     ? conversations.find((item) => String(item.id) === String(conversationId)) || null
     : null;
@@ -364,7 +372,7 @@ function MessagesPage() {
 
   return (
     <div className="messages-page">
-      <SiteHeader user={headerUser} />
+      <SiteHeader user={headerUser} onLogout={handleLogout} />
 
       <div className="messages-page__layout">
         <WorkspaceSidebar activeItem="Сообщения" />

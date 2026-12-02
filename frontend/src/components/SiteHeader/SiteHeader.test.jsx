@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import SiteHeader from "./SiteHeader.jsx";
 
 afterEach(cleanup);
@@ -24,10 +24,10 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Репка — на главную" })).toHaveAttribute("href", "/hubs");
   });
 
-  it("показывает имя пользователя, инициалы и счётчик уведомлений", () => {
+  it("показывает имя пользователя, инициалы и мобильную навигацию", () => {
     render(
       <SiteHeader
-        user={{ displayName: "Александра Петрова", avatarUrl: "", unreadCount: 3 }}
+        user={{ displayName: "Александра Петрова", avatarUrl: "" }}
       />,
     );
 
@@ -35,17 +35,18 @@ describe("SiteHeader", () => {
       screen.getByRole("link", { name: "Профиль: Александра Петрова" }),
     ).toBeInTheDocument();
     expect(screen.getByText("АП")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Уведомления, 3 новых" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    const mobileNav = screen.getByRole("navigation", { name: "Мобильная навигация" });
+    expect(mobileNav).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Сообщения" })).toHaveAttribute("href", "/messages");
+    expect(screen.getByRole("link", { name: "Занятия" })).toHaveAttribute("href", "/sessions");
   });
 
-  it("не показывает счётчик при нуле уведомлений", () => {
-    render(<SiteHeader user={{ displayName: "Иван Петров", unreadCount: 0 }} />);
+  it("вызывает переданный обработчик выхода", () => {
+    const onLogout = vi.fn();
+    render(<SiteHeader user={{ displayName: "Иван Петров" }} onLogout={onLogout} />);
 
-    expect(screen.getByRole("button", { name: "Уведомления" })).toBeInTheDocument();
-    expect(screen.queryByText("0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Выйти" }));
+    expect(onLogout).toHaveBeenCalledOnce();
   });
 
   it("показывает содержимое слота действий вместо блока пользователя", () => {

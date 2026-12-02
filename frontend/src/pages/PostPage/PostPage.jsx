@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { getPost } from "../../api/postsApi.js";
 
@@ -36,6 +36,7 @@ function formatDate(dateString) {
 
 function PostPage() {
   const { postId } = useParams();
+  const navigate = useNavigate();
   const auth = useAuth();
 
   const [post, setPost] = useState(null);
@@ -52,6 +53,14 @@ function PostPage() {
 
   const currentUser = auth?.user;
   const isAuthenticated = Boolean(auth?.isAuthenticated);
+
+  async function handleLogout() {
+    try {
+      await auth?.logout?.();
+    } finally {
+      navigate("/about");
+    }
+  }
 
   const headerUser = currentUser
     ? {
@@ -280,7 +289,7 @@ function PostPage() {
   if (isLoading) {
     return (
       <div className="post-page">
-        <SiteHeader user={headerUser} />
+        <SiteHeader user={headerUser} onLogout={handleLogout} />
         <div className="post-page__loading">
           Загружаем публикацию...
         </div>
@@ -293,7 +302,7 @@ function PostPage() {
   if (!post) {
     return (
       <div className="post-page">
-        <SiteHeader user={headerUser} />
+        <SiteHeader user={headerUser} onLogout={handleLogout} />
 
         <div className="post-page__missing">
           <h1>Публикация не найдена</h1>
@@ -330,7 +339,7 @@ function PostPage() {
   return (
     <div className="post-page">
 
-      <SiteHeader user={headerUser} />
+      <SiteHeader user={headerUser} onLogout={handleLogout} />
 
       <div className="post-page__layout">
 

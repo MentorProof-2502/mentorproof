@@ -315,6 +315,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
               ? { displayName: headerUser.displayName, avatarUrl: headerUser.avatarUrl }
               : null
           }
+          onLogout={headerUser ? handleLogout : undefined}
         />
 
         <div
@@ -378,9 +379,6 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                     >
                       <span aria-hidden="true">✎</span> Редактировать профиль
                     </button>
-                    <button className="edit-profile-button" type="button" onClick={handleLogout}>
-                      Выйти
-                    </button>
                   </div>
                 ) : (
                   <a className="edit-profile-button" href="/profile">Перейти в мой профиль</a>
@@ -389,7 +387,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                 <div className="public-profile-actions">
                   <button
                     type="button"
-                    onClick={() => setNotice("Создание занятия будет подключено отдельной задачей.")}
+                    onClick={() => navigate(`/sessions?mentorId=${encodeURIComponent(profile.id)}`)}
                   >
                     Предложить занятие
                   </button>
