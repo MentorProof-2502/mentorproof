@@ -26,6 +26,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: EmailStr
     displayName: str
+    avatarUrl: str | None = None
     role: str = "user"
     status: str
     createdAt: datetime
@@ -41,6 +42,7 @@ class RegisterResponse(BaseModel):
 class UserBriefResponse(BaseModel):
     id: UUID
     displayName: str
+    avatarUrl: str | None = None
 
 
 class LoginRequest(BaseModel):

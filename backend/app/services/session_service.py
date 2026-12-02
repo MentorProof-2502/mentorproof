@@ -72,6 +72,7 @@ def _format_session(session_obj: Session) -> SessionResponse:
         disputeDeadline=dispute_deadline,
         disputeReason=session_obj.dispute_reason,
         disputedAt=session_obj.disputed_at,
+        hasReview=session_obj.review is not None,
         createdAt=session_obj.created_at,
     )
 
