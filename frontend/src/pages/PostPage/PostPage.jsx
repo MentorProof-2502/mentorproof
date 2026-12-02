@@ -266,15 +266,21 @@ function PostPage() {
         : await addCommentReaction(comment.id);
 
       setComments((previous) =>
-        previous.map((item) =>
-          item.id === comment.id
-            ? {
-                ...item,
-                ...updated,
-                isReacted: !comment.isReacted,
-              }
-            : item
-        )
+        previous.map((item) => {
+          if (item.id !== comment.id) return item;
+          const nextIsReacted = !comment.isReacted;
+          const currentCount = item.reactionsCount ?? item.reactions ?? 0;
+          const nextCount =
+            typeof updated?.reactionsCount === "number"
+              ? updated.reactionsCount
+              : Math.max(0, currentCount + (nextIsReacted ? 1 : -1));
+          return {
+            ...item,
+            ...(updated || {}),
+            reactionsCount: nextCount,
+            isReacted: nextIsReacted,
+          };
+        })
       );
 
     } catch (err) {
@@ -343,7 +349,7 @@ function PostPage() {
 
       <div className="post-page__layout">
 
-        <WorkspaceSidebar activeItem="Хабы" />
+        {isAuthenticated && <WorkspaceSidebar activeItem="Хабы" />}
 
         <main className="post-page__main">
 
@@ -419,12 +425,15 @@ function PostPage() {
                 Профиль автора
               </Link>
 
-              <Link
-                className="post-page__button post-page__button--yellow"
-                to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
-              >
-                Предложить занятие
-              </Link>
+              {(!isAuthenticated ||
+                (author.id && String(currentUserId) !== String(author.id))) && (
+                <Link
+                  className="post-page__button post-page__button--yellow"
+                  to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
+                >
+                  Предложить занятие
+                </Link>
+              )}
 
               {isAuthenticated &&
                 author.id &&
@@ -621,12 +630,15 @@ function PostPage() {
               согласуете в личной переписке.
             </p>
 
-            <Link
-              to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
-              className="post-page__button post-page__button--yellow"
-            >
-              Предложить занятие
-            </Link>
+            {(!isAuthenticated ||
+              (author.id && String(currentUserId) !== String(author.id))) && (
+              <Link
+                to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
+                className="post-page__button post-page__button--yellow"
+              >
+                Предложить занятие
+              </Link>
+            )}
 
             <small>
               Переписка откроется после согласия

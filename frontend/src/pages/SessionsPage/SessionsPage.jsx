@@ -86,6 +86,12 @@ function SessionsPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   function closeProposal() {
     setSearchParams({}, { replace: true });
   }
@@ -221,6 +227,7 @@ function SessionsPage() {
                 <SessionCard
                   actions={(
                     <SessionActions
+                      currentUserId={auth?.user?.id}
                       onAction={action}
                       onComplete={() => setModal({ type: "complete", session })}
                       onDispute={() => setModal({ type: "dispute", session })}
@@ -228,6 +235,7 @@ function SessionsPage() {
                       session={session}
                     />
                   )}
+                  currentUserId={auth?.user?.id}
                   key={session.id}
                   session={session}
                   statusLabel={STATUS[session.status] || session.status}
@@ -252,23 +260,46 @@ function SessionsPage() {
   );
 }
 
-function isLearner(session) {
+function isLearner(session, currentUserId) {
+  if (currentUserId && session.student?.id) {
+    return String(session.student.id) === String(currentUserId);
+  }
   if (session.currentUserRole || session.viewerRole || session.role) {
     return (session.currentUserRole || session.viewerRole || session.role) === "learner";
   }
   return Boolean(session.mentorName);
 }
 
-function SessionActions({ session, onAction, onComplete, onDispute, onReview }) {
+function isMentor(session, currentUserId) {
+  if (currentUserId && session.mentor?.id) {
+    return String(session.mentor.id) === String(currentUserId);
+  }
+  if (session.currentUserRole || session.viewerRole || session.role) {
+    return (session.currentUserRole || session.viewerRole || session.role) === "mentor";
+  }
+  return true;
+}
+
+function SessionActions({ session, currentUserId, onAction, onComplete, onDispute, onReview }) {
   if (session.status === "proposed") {
-    return <><button onClick={() => onAction(session, "accept")} type="button">Принять</button><button className="quiet" onClick={() => onAction(session, "reject")} type="button">Отклонить</button></>;
+    if (isMentor(session, currentUserId)) {
+      return (
+        <>
+          <button onClick={() => onAction(session, "accept")} type="button">Принять</button>
+          <button className="quiet" onClick={() => onAction(session, "reject")} type="button">Отклонить</button>
+        </>
+      );
+    }
+    return <button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button>;
   }
   if (session.status === "agreed") {
     return <><button onClick={() => onAction(session, "start")} type="button">Начать занятие</button><button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
   }
-  if (session.status === "in_progress") return <button onClick={onComplete} type="button">Завершить занятие</button>;
+  if (session.status === "in_progress") {
+    return <><button onClick={onComplete} type="button">Завершить занятие</button><button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
+  }
   if (session.status === "completed") {
-    return <>{isLearner(session) && <button onClick={onReview} type="button">Оставить отзыв</button>}<button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button></>;
+    return <>{isLearner(session, currentUserId) && <button onClick={onReview} type="button">Оставить отзыв</button>}<button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button></>;
   }
   return null;
 }

@@ -22,7 +22,7 @@ function PostCard({ post, onContact }) {
 
       <div className="post-card-footer">
         <span className="comment-count"><Icon name="chat" size={17} /> {post.comments} ответов</span>
-        <button type="button" onClick={() => onContact(post)}>Написать автору</button>
+        {onContact && <button type="button" onClick={() => onContact(post)}>Написать автору</button>}
         <Link className="open-post-link" to={`/posts/${post.id}`}>
           Открыть обсуждение <Icon name="arrow" size={17} />
         </Link>

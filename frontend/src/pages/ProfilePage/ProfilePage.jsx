@@ -204,7 +204,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
   }, [isOwnProfile, navigate, userId]);
 
   useEffect(() => {
-    if (isOwnProfile || !profile?.id) return undefined;
+    if (!profile?.id) return undefined;
     let isCancelled = false;
 
     getUserReviews(profile.id)
@@ -222,10 +222,10 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
       });
 
     return () => { isCancelled = true; };
-  }, [isOwnProfile, profile?.id]);
+  }, [profile?.id]);
 
   useEffect(() => {
-    if (isOwnProfile || !profile?.id) return undefined;
+    if (!profile?.id) return undefined;
     let isCancelled = false;
 
     getUserMetrics(profile.id)
@@ -240,7 +240,7 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
       });
 
     return () => { isCancelled = true; };
-  }, [isOwnProfile, profile?.id]);
+  }, [profile?.id]);
 
   function updateForm(event) {
     const { name, value } = event.target;
@@ -509,8 +509,8 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                       {reviews.map((review) => (
                         <li key={review.id}>
                           <div className="review-item__top">
-                            {review.learner?.id || review.learnerId ? (
-                              <Link to={`/users/${review.learner?.id || review.learnerId}`}>{review.learner?.displayName || review.learnerName || "Ученик"}</Link>
+                            {review.learner?.id || review.learnerId || review.authorId ? (
+                              <Link to={`/users/${review.learner?.id || review.learnerId || review.authorId}`}>{review.learner?.displayName || review.learnerName || "Ученик"}</Link>
                             ) : (
                               <strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong>
                             )}

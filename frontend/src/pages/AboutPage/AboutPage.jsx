@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
 import "./AboutPage.css";
 
 const principles = [
@@ -30,9 +31,26 @@ const features = [
 ];
 
 function AboutPage() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const headerUser = auth?.user
+    ? {
+        displayName: auth.user.displayName || auth.user.email,
+        avatarUrl: auth.user.avatarUrl,
+      }
+    : null;
+
+  async function handleLogout() {
+    try {
+      await auth?.logout?.();
+    } finally {
+      navigate("/about");
+    }
+  }
+
   return (
     <div className="about-page">
-      <SiteHeader />
+      <SiteHeader user={headerUser} onLogout={handleLogout} />
       <main className="about-main">
         <section className="about-hero" aria-labelledby="about-title">
           <p>О ПРОЕКТЕ</p>
@@ -43,7 +61,7 @@ function AboutPage() {
           </span>
           <div className="about-hero__actions">
             <Link to="/register">Присоединиться к сообществу</Link>
-            <Link className="about-hero__secondary" to="/">Посмотреть ленту</Link>
+            <Link className="about-hero__secondary" to="/hubs">Посмотреть ленту</Link>
           </div>
         </section>
 

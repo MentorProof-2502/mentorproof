@@ -311,13 +311,17 @@ function MainPage() {
                       <PostCard
                         key={post.id}
                         post={post}
-                        onContact={(selectedPost) => {
-                          if (!currentUser) {
-                            navigate("/login");
-                            return;
-                          }
-                          navigate(`/messages?userId=${encodeURIComponent(selectedPost.authorId)}`);
-                        }}
+                        onContact={
+                          auth?.user?.id && String(post.authorId) === String(auth.user.id)
+                            ? null
+                            : (selectedPost) => {
+                                if (!currentUser) {
+                                  navigate("/login");
+                                  return;
+                                }
+                                navigate(`/messages?userId=${encodeURIComponent(selectedPost.authorId)}`);
+                              }
+                        }
                       />
                     ))
                   ) : (
