@@ -1,12 +1,25 @@
 import "./SessionCard.css";
 
-function SessionCard({ actions, session, statusLabel }) {
+function getParticipantName(session, currentUserId) {
+  if (session.otherParticipant?.displayName) {
+    return session.otherParticipant.displayName;
+  }
+  if (currentUserId && session.mentor?.id && String(session.mentor.id) === String(currentUserId)) {
+    return session.student?.displayName || "Ученик";
+  }
+  if (currentUserId && session.student?.id && String(session.student.id) === String(currentUserId)) {
+    return session.mentor?.displayName || "Ментор";
+  }
+  return session.mentor?.displayName || session.student?.displayName || session.mentorName || session.learnerName || "Участник";
+}
+
+function SessionCard({ actions, currentUserId, session, statusLabel }) {
   const date = session.startsAt || session.startTime || session.createdAt;
   const formattedDate = date
     ? new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date))
     : "Время уточняется";
   const skillName = session.skill?.name || session.skillName || "Навык не указан";
-  const participant = session.otherParticipant?.displayName || session.mentorName || session.learnerName || "Участник";
+  const participant = getParticipantName(session, currentUserId);
 
   return (
     <article className="lesson-card">

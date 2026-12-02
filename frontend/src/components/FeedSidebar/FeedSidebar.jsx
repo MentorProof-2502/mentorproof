@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
+import Avatar from "../Avatar/Avatar.jsx";
 import Icon from "../ui/Icon.jsx";
 import "./feed-sidebar.css";
 
-function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onBrowseSessions }) {
+function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset }) {
   return (
     <aside
       className="feed-sidebar"
@@ -10,7 +11,7 @@ function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onBrow
     >
       {user ? (
         <section className="feed-sidebar__welcome">
-          <span className="feed-sidebar__welcome-mark" aria-hidden="true">Р</span>
+          <Avatar src={user.avatarUrl} name={user.displayName} size={38} />
           <div>
             <p>МОЁ ПРОСТРАНСТВО</p>
             <h2>{user.displayName}</h2>
@@ -55,8 +56,7 @@ function FeedSidebar({ user, skills, activeSkill, onSkillChange, onReset, onBrow
         <span className="feed-sidebar__practice-icon"><Icon name="spark" size={20} /></span>
         <p>СЛЕДУЮЩИЙ ШАГ</p>
         <h2>Найдите человека для практики</h2>
-        <span>Откройте обсуждение или напишите его автору.</span>
-        <button type="button" onClick={onBrowseSessions}>Посмотреть занятия</button>
+        <span>Откройте обсуждение, напишите автору в личные сообщения и договоритесь о занятии.</span>
       </section>
     </aside>
   );

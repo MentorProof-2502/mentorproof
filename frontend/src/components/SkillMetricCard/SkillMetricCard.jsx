@@ -1,16 +1,22 @@
-import { getSkillIcon } from "../../assets/skillIcons.js";
 import "./SkillMetricCard.css";
 
-function SkillMetricCard({ skill, tone = 1 }) {
-  const iconUrl = skill.iconUrl || getSkillIcon(skill.name);
+function pluralize(count, forms) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
+  return forms[2];
+}
+
+function SkillMetricCard({ skill }) {
   const hasStats = skill.completedSessionsCount !== undefined || skill.reviewsCount !== undefined;
   const scoreTone = skill.averageScore <= 2 ? "low" : skill.averageScore <= 4.5 ? "medium" : "high";
+  const sessionsCount = skill.completedSessionsCount || 0;
+  const learnersCount = skill.uniqueLearnersCount || 0;
+  const reviewsCount = skill.reviewsCount || 0;
 
   return (
     <article className="skill-metric-card">
-      <span className={`skill-metric-card__mark skill-metric-card__mark--tone-${tone}`} aria-hidden="true">
-        {iconUrl ? <img src={iconUrl} alt="" /> : skill.name.slice(0, 1)}
-      </span>
       <div className="skill-metric-card__main">
         <strong>{skill.name}</strong>
         {skill.averageScore === null ? (
@@ -20,7 +26,9 @@ function SkillMetricCard({ skill, tone = 1 }) {
         )}
         {hasStats && (
           <small className="skill-metric-card__stats">
-            {skill.completedSessionsCount || 0} занятий · {skill.uniqueLearnersCount || 0} учеников · {skill.reviewsCount || 0} отзывов
+            {sessionsCount} {pluralize(sessionsCount, ["занятие", "занятия", "занятий"])} ·{" "}
+            {learnersCount} {pluralize(learnersCount, ["ученик", "ученика", "учеников"])} ·{" "}
+            {reviewsCount} {pluralize(reviewsCount, ["отзыв", "отзыва", "отзывов"])}
           </small>
         )}
       </div>

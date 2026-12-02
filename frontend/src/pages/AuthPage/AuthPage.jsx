@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { loginUser, registerUser } from "../../api/client.js";
+import authCommunityImage from "../../assets/auth-community.jpg";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
+import Icon from "../../components/ui/Icon.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import "./AuthPage.css";
 
@@ -167,25 +169,37 @@ function AuthPage({ initialMode = "login", navigate = null }) {
               </p>
             </div>
 
-            <div className="intro-photo-placeholder" aria-label="Место для фотографии занятий">
-              <span>Фотография сообщества</span>
+            <div className="intro-photo">
+              <img
+                src={authCommunityImage}
+                alt="Участники сообщества Репка обсуждают задачи за общим столом"
+              />
             </div>
 
             <ul className="intro-benefits">
               <li>
-                Спросить
-                <br />
-                без неловкости
+                <Icon name="chat" size={16} />
+                <span>
+                  Спросить
+                  <br />
+                  без неловкости
+                </span>
               </li>
               <li>
-                Потренироваться
-                <br />
-                на своей задаче
+                <Icon name="book" size={16} />
+                <span>
+                  Найти партнёра
+                  <br />
+                  для практики
+                </span>
               </li>
               <li>
-                Подтвердить
-                <br />
-                конкретный навык
+                <Icon name="spark" size={16} />
+                <span>
+                  Подтвердить
+                  <br />
+                  конкретный навык
+                </span>
               </li>
             </ul>
           </aside>

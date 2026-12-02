@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from app.models.review import Review
 from app.models.review_score import ReviewScore
 from app.models.session import Session
+from app.models.user import User
 
 
 class PostgresReviewRepository:
@@ -19,7 +20,15 @@ class PostgresReviewRepository:
         session_id: UUID,
         db: AsyncSession,
     ) -> Session | None:
-        return await db.get(Session, session_id)
+        query = (
+            select(Session)
+            .options(
+                selectinload(Session.skill_tag),
+                selectinload(Session.student).selectinload(User.profile),
+            )
+            .where(Session.id == session_id)
+        )
+        return await db.scalar(query)
 
     async def get_by_session_id(
         self,
@@ -28,7 +37,10 @@ class PostgresReviewRepository:
     ) -> Review | None:
         query = (
             select(Review)
-            .options(selectinload(Review.scores))
+            .options(
+                selectinload(Review.scores),
+                selectinload(Review.reviewer).selectinload(User.profile),
+            )
             .where(Review.session_id == session_id)
         )
         return await db.scalar(query)
@@ -38,7 +50,14 @@ class PostgresReviewRepository:
         review_id: UUID,
         db: AsyncSession,
     ) -> Review | None:
-        query = select(Review).options(selectinload(Review.scores)).where(Review.id == review_id)
+        query = (
+            select(Review)
+            .options(
+                selectinload(Review.scores),
+                selectinload(Review.reviewer).selectinload(User.profile),
+            )
+            .where(Review.id == review_id)
+        )
         return await db.scalar(query)
 
     async def list_by_reviewee_id(
@@ -48,7 +67,11 @@ class PostgresReviewRepository:
     ) -> list[Review]:
         query = (
             select(Review)
-            .options(selectinload(Review.scores), selectinload(Review.session))
+            .options(
+                selectinload(Review.scores),
+                selectinload(Review.reviewer).selectinload(User.profile),
+                selectinload(Review.session).selectinload(Session.skill_tag),
+            )
             .where(
                 Review.reviewee_id == user_id,
                 Review.status == "published",

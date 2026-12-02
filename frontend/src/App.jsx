@@ -12,6 +12,7 @@ import MainPage from "./pages/MainPage/MainPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage/NotFoundPage.jsx";
 import ProfilePage from "./pages/ProfilePage/ProfilePage.jsx";
 import PostPage from "./pages/PostPage/PostPage.jsx";
+import ReviewsPage from "./pages/ReviewsPage/ReviewsPage.jsx";
 import SessionsPage from "./pages/SessionsPage/SessionsPage.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import MessagesPage from "./pages/MessagesPage/MessagesPage.jsx";
@@ -40,6 +41,15 @@ function OwnProfileRoute() {
   );
 }
 
+function OwnReviewsRoute() {
+  const navigate = useNavigate();
+  return (
+    <ProtectedRoute navigate={navigate}>
+      <ReviewsPage isOwnProfile />
+    </ProtectedRoute>
+  );
+}
+
 function SessionsRoute() {
   const navigate = useNavigate();
   return <ProtectedRoute navigate={navigate}><SessionsPage /></ProtectedRoute>;
@@ -63,8 +73,10 @@ function App() {
       <Route path="/login" element={<AuthRoute mode="login" />} />
       <Route path="/register" element={<AuthRoute mode="register" />} />
       <Route path="/profile" element={<OwnProfileRoute />} />
+      <Route path="/profile/reviews" element={<OwnReviewsRoute />} />
       <Route path="/sessions" element={<SessionsRoute />} />
       <Route path="/users/:userId" element={<PublicProfileRoute />} />
+      <Route path="/users/:userId/reviews" element={<ReviewsPage isOwnProfile={false} />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

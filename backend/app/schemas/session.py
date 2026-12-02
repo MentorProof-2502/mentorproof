@@ -83,6 +83,7 @@ class SessionResponse(BaseModel):
     disputeDeadline: datetime | None = None
     disputeReason: str | None = None
     disputedAt: datetime | None = None
+    hasReview: bool = False
     createdAt: datetime
 
 

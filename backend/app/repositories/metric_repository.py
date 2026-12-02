@@ -270,5 +270,17 @@ class PostgresMetricRepository:
         reviews_count = int((await session.scalar(reviews_query)) or 0)
         return completed_sessions, reviews_count
 
+    async def get_unique_learners_count(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+    ) -> int:
+        """Возвращает число уникальных учеников по завершённым сессиям ментора."""
+        query = select(func.count(func.distinct(Session.student_id))).where(
+            Session.mentor_id == user_id,
+            Session.status == "completed",
+        )
+        return int((await session.scalar(query)) or 0)
+
 
 metric_repository = PostgresMetricRepository()

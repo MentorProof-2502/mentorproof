@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { getSkills } from "../../api/postsApi.js";
-import { createSession, getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { getSessions, updateSessionStatus } from "../../api/sessionsApi.js";
 import { createSessionReview, getSessionReview } from "../../api/reviewsApi.js";
+import { getSkills } from "../../api/postsApi.js";
 import SiteHeader from "../../components/SiteHeader/SiteHeader.jsx";
 import SessionCard from "../../components/SessionCard/SessionCard.jsx";
+import SessionProposalModal from "../../components/SessionProposalModal/SessionProposalModal.jsx";
 import WorkspaceSidebar from "../../components/WorkspaceSidebar/WorkspaceSidebar.jsx";
 import Icon from "../../components/ui/Icon.jsx";
 import ReviewModal from "../../components/ReviewModal/ReviewModal.jsx";
@@ -62,7 +63,8 @@ function SessionsPage() {
     setError("");
 
     try {
-      setSessions(await getSessions({ role, status }));
+      const data = await getSessions({ role, status });
+      setSessions(data);
       setUsesMockSessions(false);
     } catch (requestError) {
       if (requestError.status === 404) {
@@ -86,14 +88,24 @@ function SessionsPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   function closeProposal() {
     setSearchParams({}, { replace: true });
   }
 
   function handleSessionCreated(created) {
     setSessions((items) => [created, ...items]);
-    setNotice("Предложение занятия отправлено.");
+    setNotice("Заявка на занятие отправлена.");
     closeProposal();
+  }
+
+  function updateSessionInState(sessionId, patch) {
+    setSessions((items) => items.map((item) => (item.id === sessionId ? { ...item, ...patch } : item)));
   }
 
   async function action(session, actionName, payload) {
@@ -102,7 +114,7 @@ function SessionsPage() {
     if (usesMockSessions) {
       const updatedSession = { ...session, status: nextStatus };
       mockSessionUpdates.current[session.id] = updatedSession;
-      setSessions((items) => items.map((item) => item.id === session.id ? updatedSession : item));
+      updateSessionInState(session.id, updatedSession);
       setNotice(`Демо: статус занятия обновлён — ${STATUS[nextStatus]}.`);
       setModal(null);
       return;
@@ -110,7 +122,7 @@ function SessionsPage() {
 
     try {
       const updated = await updateSessionStatus(session.id, actionName, payload);
-      setSessions((items) => items.map((item) => item.id === session.id ? { ...item, ...updated } : item));
+      updateSessionInState(session.id, updated);
       setNotice(`Статус занятия обновлён: ${STATUS[updated.status] || "готово"}.`);
       setModal(null);
     } catch (requestError) {
@@ -131,6 +143,7 @@ function SessionsPage() {
 
     try {
       await getSessionReview(session.id);
+      updateSessionInState(session.id, { hasReview: true });
       setNotice("Отзыв по этому занятию уже оставлен.");
     } catch (requestError) {
       if (requestError.status === 404) setModal({ type: "review", session, isMock: false });
@@ -142,6 +155,7 @@ function SessionsPage() {
     try {
       if (isMock) saveMockSessionReview(session, payload);
       else await createSessionReview(session.id, payload);
+      updateSessionInState(session.id, { hasReview: true });
       setModal(null);
       setNotice(isMock ? "Демо: отзыв сохранён." : "Отзыв сохранён.");
     } catch (requestError) {
@@ -158,6 +172,21 @@ function SessionsPage() {
   const user = auth?.user
     ? { displayName: auth.user.displayName || auth.user.email, avatarUrl: auth.user.avatarUrl }
     : null;
+  const currentUserId = auth?.user?.id;
+
+  const sortedSessions = useMemo(() => {
+    function getPriority(item) {
+      if (item.status === "in_progress") return 0;
+      if (item.status === "proposed") return 1;
+      if (item.status === "agreed") return 2;
+      if (item.status === "completed" && isLearner(item, currentUserId) && !item.hasReview) return 3;
+      if (item.status === "under_review") return 4;
+      if (item.status === "completed") return 5;
+      return 6;
+    }
+
+    return [...sessions].sort((a, b) => getPriority(a) - getPriority(b));
+  }, [sessions, currentUserId]);
 
   return (
     <div className="sessions-page">
@@ -170,7 +199,7 @@ function SessionsPage() {
               <div>
                 <p className="section-kicker">МОЯ ПРАКТИКА</p>
                 <h1>Учебные занятия</h1>
-                <span>Здесь хранятся занятия, о которых вы договорились в личной переписке.</span>
+                <span>Журнал вашей практики: подтверждайте заявки, запускайте уроки, отслеживайте историю и оставляйте отзывы.</span>
               </div>
             </section>
 
@@ -217,10 +246,11 @@ function SessionsPage() {
             )}
 
             <section className="sessions-list" aria-label="Список занятий">
-              {sessions.map((session) => (
+              {sortedSessions.map((session) => (
                 <SessionCard
                   actions={(
                     <SessionActions
+                      currentUserId={auth?.user?.id}
                       onAction={action}
                       onComplete={() => setModal({ type: "complete", session })}
                       onDispute={() => setModal({ type: "dispute", session })}
@@ -228,6 +258,7 @@ function SessionsPage() {
                       session={session}
                     />
                   )}
+                  currentUserId={auth?.user?.id}
                   key={session.id}
                   session={session}
                   statusLabel={STATUS[session.status] || session.status}
@@ -247,39 +278,109 @@ function SessionsPage() {
           onCreated={handleSessionCreated}
         />
       )}
-      {modal && modal.type !== "review" && <SessionModal mode={modal} onAction={action} onClose={() => setModal(null)} />}
+      {modal && modal.type !== "review" && (
+        <SessionModal
+          currentUserId={currentUserId}
+          mode={modal}
+          onAction={action}
+          onClose={() => setModal(null)}
+        />
+      )}
     </div>
   );
 }
 
-function isLearner(session) {
+function isLearner(session, currentUserId) {
+  if (currentUserId && session.student?.id) {
+    return String(session.student.id) === String(currentUserId);
+  }
   if (session.currentUserRole || session.viewerRole || session.role) {
     return (session.currentUserRole || session.viewerRole || session.role) === "learner";
   }
   return Boolean(session.mentorName);
 }
 
-function SessionActions({ session, onAction, onComplete, onDispute, onReview }) {
-  if (session.status === "proposed") {
-    return <><button onClick={() => onAction(session, "accept")} type="button">Принять</button><button className="quiet" onClick={() => onAction(session, "reject")} type="button">Отклонить</button></>;
+function isMentor(session, currentUserId) {
+  if (currentUserId && session.mentor?.id) {
+    return String(session.mentor.id) === String(currentUserId);
   }
-  if (session.status === "agreed") {
-    return <><button onClick={() => onAction(session, "start")} type="button">Начать занятие</button><button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
+  if (session.currentUserRole || session.viewerRole || session.role) {
+    return (session.currentUserRole || session.viewerRole || session.role) === "mentor";
   }
-  if (session.status === "in_progress") return <button onClick={onComplete} type="button">Завершить занятие</button>;
-  if (session.status === "completed") {
-    return <>{isLearner(session) && <button onClick={onReview} type="button">Оставить отзыв</button>}<button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button></>;
-  }
-  return null;
+  return true;
 }
 
-function SessionModal({ mode, onAction, onClose }) {
+function SessionActions({ session, currentUserId, onAction, onComplete, onDispute, onReview }) {
+  const chatLink = session.conversationId ? (
+    <Link className="quiet" to={`/messages/${session.conversationId}`}>Открыть чат</Link>
+  ) : null;
+
+  if (session.status === "proposed") {
+    if (isMentor(session, currentUserId)) {
+      return (
+        <>
+          {chatLink}
+          <button onClick={() => onAction(session, "accept")} type="button">Принять</button>
+          <button className="quiet" onClick={() => onAction(session, "reject")} type="button">Отклонить</button>
+        </>
+      );
+    }
+    return <>{chatLink}<button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
+  }
+  if (session.status === "agreed") {
+    return <>{chatLink}<button onClick={() => onAction(session, "start")} type="button">Начать занятие</button><button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
+  }
+  if (session.status === "in_progress") {
+    return <>{chatLink}<button onClick={onComplete} type="button">Завершить занятие</button><button className="quiet" onClick={() => onAction(session, "cancel")} type="button">Отменить</button></>;
+  }
+  if (session.status === "completed") {
+    const canDispute = !session.disputeDeadline || new Date(session.disputeDeadline) > new Date();
+    return (
+      <>
+        {chatLink}
+        {isLearner(session, currentUserId) && !session.hasReview && (
+          <button onClick={onReview} type="button">Оставить отзыв</button>
+        )}
+        {canDispute && (
+          <button className="quiet" onClick={onDispute} type="button">Оспорить завершение</button>
+        )}
+      </>
+    );
+  }
+  return chatLink;
+}
+
+function SessionModal({ mode, currentUserId, onAction, onClose }) {
   const [reason, setReason] = useState("");
   const isDispute = mode.type === "dispute";
+  const canClarifySkill = !isDispute && isMentor(mode.session, currentUserId);
+  const initialSkillId = mode.session.skill?.id || "";
+  const [skillId, setSkillId] = useState(initialSkillId);
+  const [skills, setSkills] = useState([]);
+
+  useEffect(() => {
+    if (!canClarifySkill) return undefined;
+    let cancelled = false;
+    getSkills({ limit: 100 })
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.items)) {
+          setSkills(data.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canClarifySkill]);
 
   function submit(event) {
     event.preventDefault();
-    onAction(mode.session, isDispute ? "dispute" : "complete", isDispute ? { reason } : undefined);
+    if (isDispute) {
+      onAction(mode.session, "dispute", { reason });
+      return;
+    }
+    const payload = skillId && skillId !== initialSkillId ? { skillId } : undefined;
+    onAction(mode.session, "complete", payload);
   }
 
   return (
@@ -294,96 +395,24 @@ function SessionModal({ mode, onAction, onClose }) {
             Причина
             <textarea required value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
-        ) : <p className="session-modal__text">Подтвердите, что занятие завершено. После этого участник сможет оставить отзыв.</p>}
+        ) : (
+          <>
+            <p className="session-modal__text">Подтвердите, что занятие завершено. После этого ученик сможет оставить отзыв.</p>
+            {canClarifySkill && skills.length > 0 && (
+              <label>
+                Уточнить навык (при необходимости)
+                <select value={skillId} onChange={(event) => setSkillId(event.target.value)}>
+                  {skills.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        )}
         <div className="session-modal__footer">
           <button className="quiet" onClick={onClose} type="button">Отмена</button>
           <button type="submit">Подтвердить</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function SessionProposalModal({ mentorId, initialSkillId, onClose, onCreated }) {
-  const [skills, setSkills] = useState([]);
-  const [skillId, setSkillId] = useState(initialSkillId);
-  const [topic, setTopic] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    getSkills({ limit: 100 })
-      .then((data) => {
-        if (!cancelled) setSkills(data?.items || []);
-      })
-      .catch((requestError) => {
-        if (!cancelled) setError(requestError.message || "Не удалось загрузить навыки.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function submit(event) {
-    event.preventDefault();
-    setIsSaving(true);
-    setError("");
-    try {
-      const created = await createSession({
-        mentorId,
-        skillId,
-        topic: topic.trim(),
-        message: message.trim() || undefined,
-      });
-      onCreated(created);
-    } catch (requestError) {
-      setError(requestError.message || "Не удалось предложить занятие.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  return (
-    <div className="session-modal__overlay" onMouseDown={onClose}>
-      <form className="session-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
-        <div className="session-modal__header">
-          <h2>Предложить занятие</h2>
-          <button aria-label="Закрыть" onClick={onClose} type="button">×</button>
-        </div>
-        <label>
-          Навык
-          <select required value={skillId} onChange={(event) => setSkillId(event.target.value)}>
-            <option value="">Выберите навык</option>
-            {skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Тема занятия
-          <input
-            maxLength={255}
-            placeholder="Например, разбор архитектуры React-приложения"
-            required
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-          />
-        </label>
-        <label>
-          Сообщение
-          <textarea
-            maxLength={10000}
-            placeholder="Расскажите, что хотите разобрать"
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-        </label>
-        {error && <p className="session-modal__error" role="alert">{error}</p>}
-        <div className="session-modal__footer">
-          <button className="quiet" onClick={onClose} type="button">Отмена</button>
-          <button disabled={isSaving} type="submit">
-            {isSaving ? "Отправляем…" : "Предложить"}
-          </button>
         </div>
       </form>
     </div>

@@ -14,14 +14,9 @@ describe("SkillMetricCard", () => {
     expect(screen.getByText("8 занятий · 5 учеников · 6 отзывов")).toBeInTheDocument();
   });
 
-  it("подбирает иконку по названию навыка", () => {
+  it("не показывает картинку-иконку рядом с навыком", () => {
     const { container } = render(<SkillMetricCard skill={{ name: "React", averageScore: 5 }} />);
-    expect(container.querySelector("img")).toBeInTheDocument();
-  });
-
-  it("показывает загруженную иконку навыка", () => {
-    const { container } = render(<SkillMetricCard skill={{ name: "React", averageScore: 5, iconUrl: "/icons/react.svg" }} />);
-    expect(container.querySelector('img[src="/icons/react.svg"]')).toBeInTheDocument();
+    expect(container.querySelector("img")).not.toBeInTheDocument();
   });
 
   it("выбирает цвет оценки по заданным порогам", () => {

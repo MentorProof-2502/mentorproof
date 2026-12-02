@@ -266,15 +266,21 @@ function PostPage() {
         : await addCommentReaction(comment.id);
 
       setComments((previous) =>
-        previous.map((item) =>
-          item.id === comment.id
-            ? {
-                ...item,
-                ...updated,
-                isReacted: !comment.isReacted,
-              }
-            : item
-        )
+        previous.map((item) => {
+          if (item.id !== comment.id) return item;
+          const nextIsReacted = !comment.isReacted;
+          const currentCount = item.reactionsCount ?? item.reactions ?? 0;
+          const nextCount =
+            typeof updated?.reactionsCount === "number"
+              ? updated.reactionsCount
+              : Math.max(0, currentCount + (nextIsReacted ? 1 : -1));
+          return {
+            ...item,
+            ...(updated || {}),
+            reactionsCount: nextCount,
+            isReacted: nextIsReacted,
+          };
+        })
       );
 
     } catch (err) {
@@ -343,7 +349,7 @@ function PostPage() {
 
       <div className="post-page__layout">
 
-        <WorkspaceSidebar activeItem="Хабы" />
+        {isAuthenticated && <WorkspaceSidebar activeItem="Хабы" />}
 
         <main className="post-page__main">
 
@@ -382,11 +388,21 @@ function PostPage() {
 
             <div className="post-page__author">
 
-              <Avatar
-                src={author.avatarUrl}
-                name={authorName}
-                size={38}
-              />
+              {author.id ? (
+                <Link to={`/users/${author.id}`} aria-label={`Профиль: ${authorName}`}>
+                  <Avatar
+                    src={author.avatarUrl}
+                    name={authorName}
+                    size={38}
+                  />
+                </Link>
+              ) : (
+                <Avatar
+                  src={author.avatarUrl}
+                  name={authorName}
+                  size={38}
+                />
+              )}
 
               <div className="post-page__author-info">
 
@@ -410,34 +426,22 @@ function PostPage() {
             </div>
 
 
-            <div className="post-page__post-actions">
-
-              <Link
-                className="post-page__button post-page__button--outline"
-                to={`/users/${author.id}`}
-              >
-                Профиль автора
-              </Link>
-
-              <Link
-                className="post-page__button post-page__button--yellow"
-                to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
-              >
-                Предложить занятие
-              </Link>
-
-              {isAuthenticated &&
-                author.id &&
-                String(currentUserId) !== String(author.id) && (
+            {author.id &&
+              (!isAuthenticated ||
+                String(currentUserId) !== String(author.id)) && (
+                <div className="post-page__post-actions">
                   <Link
-                    className="post-page__button post-page__button--outline"
-                    to={`/messages?userId=${encodeURIComponent(author.id)}`}
+                    className="post-page__button post-page__button--yellow"
+                    to={
+                      isAuthenticated
+                        ? `/messages?userId=${encodeURIComponent(author.id)}`
+                        : "/login"
+                    }
                   >
                     Написать автору
                   </Link>
-                )}
-
-            </div>
+                </div>
+              )}
 
           </article>
 
@@ -481,27 +485,40 @@ function PostPage() {
             ) : (
               <div className="post-page__comment-list">
 
-                {comments.map((comment) => (
-                  <CommentCard
-                    key={comment.id}
-                    comment={comment}
-                    currentUserId={currentUserId}
-                    disabled={
-                      !isAuthenticated ||
-                      comment.author?.id === currentUserId ||
-                      comment.authorId === currentUserId
-                    }
-                    onReply={() =>
-                      handleReply(comment)
-                    }
-                    onDelete={() =>
-                      handleDeleteComment(comment.id)
-                    }
-                    onToggleReaction={() =>
-                      handleReaction(comment)
-                    }
-                  />
-                ))}
+                {comments.map((comment) => {
+                  const commentAuthorId = comment.author?.id || comment.authorId;
+                  return (
+                    <CommentCard
+                      key={comment.id}
+                      comment={comment}
+                      currentUserId={currentUserId}
+                      disabled={
+                        !isAuthenticated ||
+                        comment.author?.id === currentUserId ||
+                        comment.authorId === currentUserId
+                      }
+                      onReply={() =>
+                        handleReply(comment)
+                      }
+                      onContact={
+                        commentAuthorId
+                          ? () =>
+                              navigate(
+                                isAuthenticated
+                                  ? `/messages?userId=${encodeURIComponent(commentAuthorId)}`
+                                  : "/login",
+                              )
+                          : undefined
+                      }
+                      onDelete={() =>
+                        handleDeleteComment(comment.id)
+                      }
+                      onToggleReaction={() =>
+                        handleReaction(comment)
+                      }
+                    />
+                  );
+                })}
 
               </div>
             )}
@@ -613,38 +630,34 @@ function PostPage() {
               ◫
             </span>
 
-            <h3>Разобрать вместе?</h3>
+            <h3>Разобрать на практике?</h3>
 
             <p>
-              Предложите автору ответить на вопрос
-              на учебном занятии. Время и роли вы
-              согласуете в личной переписке.
+              Напишите автору вопроса или участнику из
+              комментариев: сначала договоритесь об удобном
+              времени в переписке, а затем оформите занятие
+              прямо в чате.
             </p>
 
-            <Link
-              to={`/sessions?mentorId=${author.id}&skillId=${post.skillId || ""}`}
-              className="post-page__button post-page__button--yellow"
-            >
-              Предложить занятие
-            </Link>
+            {author.id &&
+              (!isAuthenticated ||
+                String(currentUserId) !== String(author.id)) && (
+                <Link
+                  to={
+                    isAuthenticated
+                      ? `/messages?userId=${encodeURIComponent(author.id)}`
+                      : "/login"
+                  }
+                  className="post-page__button post-page__button--yellow"
+                >
+                  Написать автору
+                </Link>
+              )}
 
             <small>
               Переписка откроется после согласия
               второго участника.
             </small>
-
-          </section>
-
-
-          <section className="post-page__side-card">
-
-            <h3>ⓘ Реакция — не оценка навыка</h3>
-
-            <p>
-              Публикация полезна, когда помогает
-              только как ответ. Навыки и Soft Skills
-              формируются из отзывов после занятий.
-            </p>
 
           </section>
 

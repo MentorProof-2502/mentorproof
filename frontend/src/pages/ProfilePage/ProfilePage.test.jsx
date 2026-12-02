@@ -22,20 +22,32 @@ describe("ProfilePage", () => {
 
   it("показывает профиль без постоянной роли и три вида репутации", async () => {
     localStorage.setItem("accessToken", "token-123");
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        userId: "u-1",
-        displayName: "Александра Петрова",
-        avatarUrl: null,
-        bio: "Развиваюсь в интерфейсах",
-        location: "Москва",
-        skills: [{ name: "React", averageScore: 4.8, isExpertVerified: true }],
-        softSkills: { averageScore: 4.7, reviewsCount: 9 },
-        karma: 128,
-        stats: { completedSessionsCount: 12, reviewsCount: 9, uniqueLearnersCount: 8 },
-      }),
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = String(input);
+      let data = { items: [] };
+      if (path.endsWith("/users/me/profile")) {
+        data = {
+          userId: "u-1",
+          displayName: "Александра Петрова",
+          avatarUrl: null,
+          bio: "Развиваюсь в интерфейсах",
+          location: "Москва",
+          skills: [{ name: "React", averageScore: 4.8, isExpertVerified: true }],
+          softSkills: { averageScore: 4.7, reviewsCount: 9 },
+          karma: 128,
+          stats: { completedSessionsCount: 12, reviewsCount: 9, uniqueLearnersCount: 8 },
+        };
+      } else if (path.endsWith("/metrics")) {
+        data = {
+          userId: "u-1",
+          completedSessionsCount: 12,
+          reviewsCount: 9,
+          softSkills: { value: 4.7, status: "available" },
+          karma: 128,
+          hardSkills: [{ name: "React", averageScore: 4.8, isExpertVerified: true }],
+        };
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => data });
     });
 
     render(<ProfilePage />);
@@ -61,27 +73,29 @@ describe("ProfilePage", () => {
 
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          userId: "u-1",
-          displayName: "Иван Смирнов",
-          avatarUrl: null,
-          bio: "",
-          location: "Казань",
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          userId: "u-1",
-          displayName: "Алекс Петров",
-          avatarUrl: null,
-          bio: null,
-          location: "Казань",
-        }),
+      .mockImplementation((input, init) => {
+        const path = String(input);
+        let data = { items: [] };
+        if (path.endsWith("/users/me/profile") && init?.method === "PATCH") {
+          data = {
+            userId: "u-1",
+            displayName: "Алекс Петров",
+            avatarUrl: null,
+            bio: null,
+            location: "Казань",
+          };
+        } else if (path.endsWith("/users/me/profile")) {
+          data = {
+            userId: "u-1",
+            displayName: "Иван Смирнов",
+            avatarUrl: null,
+            bio: "",
+            location: "Казань",
+          };
+        } else if (path.endsWith("/metrics")) {
+          data = { userId: "u-1", completedSessionsCount: 0, reviewsCount: 0, karma: 0, hardSkills: [] };
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => data });
       });
 
     render(<ProfilePage />);
@@ -98,7 +112,10 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("heading", { name: "Алекс Петров" })).toBeInTheDocument();
     });
     expect(screen.getByRole("status")).toHaveTextContent("Изменения профиля сохранены");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/users\/me\/profile$/),
+      expect.objectContaining({ method: "PATCH" }),
+    );
   });
 
   it("не показывает редактирование в публичном профиле и отображает «Войти» для гостя", async () => {
@@ -139,7 +156,7 @@ describe("ProfilePage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Редактировать профиль" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Предложить занятие" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Предложить занятие" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Написать" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Войти" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Рабочее пространство" })).not.toBeInTheDocument();
@@ -172,19 +189,26 @@ describe("ProfilePage", () => {
     localStorage.setItem("accessToken", "token-123");
     localStorage.setItem("refreshToken", "refresh-456");
     const navigate = vi.fn();
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          userId: "u-1",
-          displayName: "Иван Смирнов",
-          avatarUrl: null,
-          bio: "Изучаю Python",
-          location: "Казань",
-        }),
-      })
-      .mockRejectedValueOnce(new TypeError("Network error"));
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = String(input);
+      if (path.endsWith("/auth/logout")) {
+        return Promise.reject(new TypeError("Network error"));
+      }
+      if (path.endsWith("/users/me/profile")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            userId: "u-1",
+            displayName: "Иван Смирнов",
+            avatarUrl: null,
+            bio: "Изучаю Python",
+            location: "Казань",
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ items: [] }) });
+    });
 
     render(<ProfilePage navigate={navigate} />);
     await screen.findByRole("heading", { name: "Иван Смирнов" });

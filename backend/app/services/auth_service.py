@@ -99,6 +99,7 @@ async def login_user(data: LoginRequest, db: AsyncSession) -> LoginResponse:
         user=UserBriefResponse(
             id=user.id,
             displayName=user.display_name,
+            avatarUrl=user.avatar_url,
         ),
     )
 

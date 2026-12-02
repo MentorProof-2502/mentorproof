@@ -30,7 +30,7 @@ function ReviewModal({ onClose, onSubmit, session }) {
         <span className="review-modal__skill">{session.skill?.name || session.skillName || "Навык не указан"}</span>
         {CRITERIA.map(([key, label]) => (
           <fieldset className="review-rating" key={key}>
-            <legend>{label} <b>обязательно</b></legend>
+            <legend>{label}</legend>
             <div aria-label={label} className="review-rating__stars" role="radiogroup">
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
@@ -46,7 +46,7 @@ function ReviewModal({ onClose, onSubmit, session }) {
             </div>
           </fieldset>
         ))}
-        <label className="review-comment">Комментарий <span>необязательно</span><textarea maxLength={1000} onChange={(event) => setValues((current) => ({ ...current, comment: event.target.value }))} placeholder="Что было полезно на занятии?" value={values.comment} /></label>
+        <label className="review-comment">Комментарий<textarea maxLength={1000} onChange={(event) => setValues((current) => ({ ...current, comment: event.target.value }))} placeholder="Что было полезно на занятии?" value={values.comment} /></label>
         <div className="review-modal__footer"><button className="quiet" onClick={onClose} type="button">Отмена</button><button disabled={!isComplete || isSaving} type="submit">{isSaving ? "Отправляем…" : "Оставить отзыв"}</button></div>
       </form>
     </div>

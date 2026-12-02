@@ -1,32 +1,137 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  createPost,
   getCategories,
   getSkills,
-  createPost,
 } from "../api/postsApi";
 
 import "./CreatePostModal.css";
 
+function SearchableSelect({
+  id,
+  label,
+  placeholder,
+  options,
+  value,
+  onChange,
+  disabled = false,
+  loading = false,
+  emptyMessage = "Ничего не найдено",
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef(null);
+
+  const selectedOption = options.find((item) => String(item.id) === String(value)) || null;
+  const normalizedQuery = query.trim().toLocaleLowerCase("ru-RU");
+  const filteredOptions = normalizedQuery
+    ? options.filter((item) => item.name.toLocaleLowerCase("ru-RU").includes(normalizedQuery))
+    : options;
+
+  useEffect(() => {
+    function handlePointerDown(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setIsOpen(false);
+        setQuery("");
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, []);
+
+  function handleSelect(option) {
+    onChange(option.id);
+    setQuery("");
+    setIsOpen(false);
+  }
+
+  return (
+    <div className="searchable-select" ref={containerRef}>
+      <label htmlFor={id}>{label}</label>
+      <div className="searchable-select__control">
+        <input
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-autocomplete="list"
+          autoComplete="off"
+          disabled={disabled}
+          value={isOpen ? query : selectedOption?.name || ""}
+          placeholder={selectedOption?.name || placeholder}
+          onFocus={() => {
+            if (!disabled) {
+              setQuery("");
+              setIsOpen(true);
+            }
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+        />
+        <button
+          type="button"
+          className="searchable-select__toggle"
+          aria-label={`Открыть список: ${label}`}
+          disabled={disabled}
+          onClick={() => {
+            if (disabled) return;
+            setIsOpen((prev) => {
+              if (!prev) setQuery("");
+              return !prev;
+            });
+          }}
+        >
+          ▾
+        </button>
+      </div>
+
+      {isOpen && !disabled && (
+        <div className="searchable-select__menu" role="listbox" aria-label={label}>
+          {loading ? (
+            <p className="searchable-select__empty">Загрузка списка…</p>
+          ) : filteredOptions.length > 0 ? (
+            filteredOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="option"
+                aria-selected={String(option.id) === String(value)}
+                className={
+                  String(option.id) === String(value)
+                    ? "searchable-select__option active"
+                    : "searchable-select__option"
+                }
+                onClick={() => handleSelect(option)}
+              >
+                {option.name}
+              </button>
+            ))
+          ) : (
+            <p className="searchable-select__empty">{emptyMessage}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CreatePostModal({ onClose, onCreated }) {
-  // Данные, которые пользователь вводит в форму
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [skillId, setSkillId] = useState("");
   const [content, setContent] = useState("");
 
-  // Данные, которые получаем с backend
   const [categories, setCategories] = useState([]);
   const [skills, setSkills] = useState([]);
 
-  // Поисковый запрос для поиска навыка
-  const [skillQuery, setSkillQuery] = useState("");
-
-  // Состояния интерфейса
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingSkills, setLoadingSkills] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Загрузка категорий при открытии модального окна
   useEffect(() => {
     let cancelled = false;
 
@@ -57,18 +162,17 @@ function CreatePostModal({ onClose, onCreated }) {
     };
   }, []);
 
-  // Поиск навыков с небольшой задержкой
   useEffect(() => {
-    if (skillId || !skillQuery.trim()) {
-      return;
+    if (!categoryId) {
+      return undefined;
     }
 
     let cancelled = false;
 
-    const timer = setTimeout(async () => {
+    async function loadCategorySkills() {
+      setLoadingSkills(true);
       try {
-        const data = await getSkills({ query: skillQuery, categoryId });
-
+        const data = await getSkills({ categoryId, limit: 100 });
         if (!cancelled) {
           setSkills(data?.items || []);
         }
@@ -77,30 +181,32 @@ function CreatePostModal({ onClose, onCreated }) {
           setError(err.message);
           setSkills([]);
         }
+      } finally {
+        if (!cancelled) {
+          setLoadingSkills(false);
+        }
       }
-    }, 300);
+    }
+
+    loadCategorySkills();
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [categoryId, skillQuery, skillId]);
+  }, [categoryId]);
 
-  // Выбор навыка из списка
-  function handleSkillSelect(skill) {
-    setSkillId(skill.id);
-    setSkillQuery(skill.name);
+  function handleCategoryChange(nextCategoryId) {
+    setCategoryId(nextCategoryId);
+    setSkillId("");
     setSkills([]);
     setError("");
   }
 
-  // Отправка формы
   async function handleSubmit(event) {
     event.preventDefault();
 
     setError("");
 
-    // Проверяем обязательные поля
     if (!title.trim()) {
       setError("Введите заголовок публикации");
       return;
@@ -124,7 +230,6 @@ function CreatePostModal({ onClose, onCreated }) {
     setSubmitting(true);
 
     try {
-      // Формируем данные для отправки на backend
       const post = await createPost({
         categoryId,
         skillId,
@@ -132,10 +237,7 @@ function CreatePostModal({ onClose, onCreated }) {
         content: content.trim(),
       });
 
-      // Передаём созданную публикацию родительскому компоненту
       onCreated?.(post);
-
-      // Закрываем модальное окно
       onClose();
     } catch (err) {
       setError(err.message);
@@ -144,7 +246,6 @@ function CreatePostModal({ onClose, onCreated }) {
     }
   }
 
-  // Закрытие окна при нажатии Escape
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") {
@@ -179,7 +280,6 @@ function CreatePostModal({ onClose, onCreated }) {
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* Заголовок */}
           <label>
             Заголовок
             <input
@@ -190,64 +290,39 @@ function CreatePostModal({ onClose, onCreated }) {
             />
           </label>
 
-          {/* Выбор хаба */}
-          <label>
-            Хаб
-            <select
-              value={categoryId}
-              onChange={(event) => {
-                setCategoryId(event.target.value);
-                setSkillId("");
-                setSkillQuery("");
-                setSkills([]);
-                setError("");
-              }}
-              disabled={loading}
-            >
-              <option value="">
-                {loading ? "Загрузка хабов..." : "Выберите хаб"}
-              </option>
+          <SearchableSelect
+            id="post-category"
+            label="Хаб"
+            placeholder={loading ? "Загрузка хабов..." : "Выберите или найдите хаб"}
+            options={categories}
+            value={categoryId}
+            onChange={handleCategoryChange}
+            disabled={loading}
+            loading={loading}
+            emptyMessage="Подходящих хабов не найдено"
+          />
 
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            id="post-skill"
+            label="Навык"
+            placeholder={
+              !categoryId
+                ? "Сначала выберите хаб"
+                : loadingSkills
+                  ? "Загрузка навыков..."
+                  : "Выберите или найдите навык"
+            }
+            options={skills}
+            value={skillId}
+            onChange={(nextSkillId) => {
+              setSkillId(nextSkillId);
+              setError("");
+            }}
+            disabled={!categoryId}
+            loading={loadingSkills}
+            emptyMessage="В этом хабе навыков не найдено"
+          />
 
-          {/* Поиск навыка */}
-          <label>
-            Навык
-            <input
-              type="text"
-              value={skillQuery}
-              onChange={(event) => {
-                setSkillQuery(event.target.value);
-                setSkillId("");
-                setSkills([]);
-                setError("");
-              }}
-              placeholder="Начните вводить название навыка"
-            />
-          </label>
-
-          {/* Результаты поиска навыков */}
-          {skills.length > 0 && (
-            <div className="skill-suggestions">
-              {skills.map((skill) => (
-                <button
-                  type="button"
-                  key={skill.id}
-                  onClick={() => handleSkillSelect(skill)}
-                >
-                  {skill.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Текст публикации */}
           <label>
             Текст публикации
             <textarea
@@ -258,14 +333,12 @@ function CreatePostModal({ onClose, onCreated }) {
             />
           </label>
 
-          {/* Сообщение об ошибке */}
           {error && (
             <p className="form-error">
               {error}
             </p>
           )}
 
-          {/* Кнопка отправки */}
           <button
             type="submit"
             className="create-post-submit"

@@ -33,6 +33,7 @@ class UserMetricsResponse(BaseModel):
 
     userId: UUID
     completedSessionsCount: int
+    uniqueLearnersCount: int = 0
     reviewsCount: int
     softSkills: SoftSkillsResponse
     karma: int

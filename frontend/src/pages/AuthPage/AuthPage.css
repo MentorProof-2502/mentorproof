@@ -75,25 +75,19 @@
   line-height: 1.5;
 }
 
-.intro-photo-placeholder {
-  aspect-ratio: 1.48;
-  display: grid;
-  place-items: center;
+.intro-photo {
+  aspect-ratio: 1.5;
   overflow: hidden;
-  border-radius: 9px;
-  border: 1px dashed #bdc6af;
-  background:
-    linear-gradient(135deg, rgba(147, 184, 107, 0.22), transparent 52%),
-    linear-gradient(45deg, #e5ddc7, #c9d1bd);
-  color: #5c7561;
-  font-size: 12px;
+  border-radius: 10px;
+  border: 1px solid #d8dfcf;
+  background: #f3f1e6;
 }
 
-.intro-photo-placeholder span {
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 5px;
-  background: rgba(255, 254, 250, 0.75);
+.intro-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .intro-benefits {
@@ -109,23 +103,16 @@
 }
 
 .intro-benefits li {
-  position: relative;
-  padding-left: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.intro-benefits li::before {
-  position: absolute;
-  top: 1px;
-  left: 0;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid #47785d;
-  border-radius: 3px;
-  content: "";
+.intro-benefits li .icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #47785d;
 }
-
-.intro-benefits li:nth-child(2)::before { border-radius: 2px 2px 0 0; }
-.intro-benefits li:nth-child(3)::before { border-radius: 50%; }
 
 .auth-panel {
   align-self: center;

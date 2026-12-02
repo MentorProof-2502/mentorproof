@@ -13,6 +13,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,7 +59,7 @@ SEED_DATA: dict[str, dict] = {
         "description": "Изучение иностранных языков, грамматика, разговорная практика и технический перевод.",
         "skills": [
             (
-                "Английский (разговорный)",
+                "Английский язык",
                 "Свободное общение, преодоление языкового барьера, произношение",
             ),
             (
@@ -109,6 +110,7 @@ SEED_USERS: list[dict[str, str]] = [
         "password": "12345678",
         "role": "user",
         "display_name": "Алексей Соколов",
+        "avatar_url": "/avatars/alex.svg",
         "bio": "Backend-разработчик (Python, FastAPI, PostgreSQL). Помогаю с архитектурой API и SQL.",
         "location": "Москва",
     },
@@ -117,6 +119,7 @@ SEED_USERS: list[dict[str, str]] = [
         "password": "12345678",
         "role": "user",
         "display_name": "Мария Волкова",
+        "avatar_url": "/avatars/maria.svg",
         "bio": "Преподаватель высшей математики. Разбираю линейную алгебру, матан и теорвер.",
         "location": "Санкт-Петербург",
     },
@@ -125,6 +128,7 @@ SEED_USERS: list[dict[str, str]] = [
         "password": "12345678",
         "role": "user",
         "display_name": "Елена Смирнова",
+        "avatar_url": "/avatars/elena.svg",
         "bio": "Преподаватель английского и немецкого языков. Готовлю к тех-интервью.",
         "location": "Казань",
     },
@@ -133,6 +137,7 @@ SEED_USERS: list[dict[str, str]] = [
         "password": "12345678",
         "role": "user",
         "display_name": "Дмитрий Орлов",
+        "avatar_url": "/avatars/dmitry.svg",
         "bio": "Продуктовый и UI/UX дизайнер. Делаю дизайн-системы в Figma и провожу ревью.",
         "location": "Новосибирск",
     },
@@ -141,6 +146,7 @@ SEED_USERS: list[dict[str, str]] = [
         "password": "12345678",
         "role": "user",
         "display_name": "Иван Кузнецов",
+        "avatar_url": "/avatars/ivan.svg",
         "bio": "Data Analyst и ML Engineer. Практика Pandas, A/B-тестов и классического ML.",
         "location": "Екатеринбург",
     },
@@ -222,7 +228,7 @@ SEED_POSTS: list[dict[str, str]] = [
     {
         "author_email": "elena.lang@mentorproof.demo",
         "category": "Иностранные языки",
-        "skill": "Английский (разговорный)",
+        "skill": "Английский язык",
         "title": "Как преодолеть языковой барьер за 15 минут практики в день",
         "content": (
             "Частая проблема на уровне B1–B2: человек хорошо читает документацию, но "
@@ -290,8 +296,51 @@ SEED_POSTS: list[dict[str, str]] = [
         "skill": "Docker",
         "title": "Уменьшение размера Docker-образа для Python и Node.js через multi-stage build",
         "content": (
-            "Делимся рабочими приёмами оптимизации Dockerfile: slim-базы, кэширование "
-            "слоёв зависимостей и перенос только собранных артефактов в финальный образ."
+            "Образ фронтенда и бэкенда сейчас весит почти гигабайт и долго катится в CI. "
+            "Какие приёмы с multi-stage build, slim-базами и кэшированием слоёв лучше всего "
+            "помогают сжать образ без потери скорости сборки?"
+        ),
+    },
+    {
+        "author_email": "ivan.data@mentorproof.demo",
+        "category": "Аналитика данных",
+        "skill": "A/B тестирование",
+        "title": "Как выбрать метрику для A/B-теста при высокой дисперсии выручки?",
+        "content": (
+            "Средний чек на пользователя сильно перекошен выбросами, из-за чего MDE выходит "
+            "слишком большим. Стоит ли переходить на CUPED, бутстрап или квантили?"
+        ),
+    },
+    {
+        "author_email": "alex.python@mentorproof.demo",
+        "category": "Программирование",
+        "skill": "SQL",
+        "title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "content": (
+            "На проекте таблица заказов выросла до 50+ млн строк. Нужно добавить индекс, "
+            "ограничение NOT NULL и удалить пару устаревших колонок через Alembic без простоя. "
+            "Как вы выстраиваете порядок шагов, чтобы не поймать AccessExclusiveLock?"
+        ),
+    },
+    {
+        "author_email": "elena.lang@mentorproof.demo",
+        "category": "Иностранные языки",
+        "skill": "Английский язык",
+        "title": "Частые ошибки в артиклях и временах на технических созвонах",
+        "content": (
+            "Многие разработчики на созвонах путают Present Perfect и Past Simple, когда "
+            "рассказывают о своём опыте, и теряют артикли перед терминами. Какая практика "
+            "помогает быстрее довести это до автоматизма?"
+        ),
+    },
+    {
+        "author_email": "dmitry.design@mentorproof.demo",
+        "category": "Дизайн",
+        "skill": "Дизайн-системы",
+        "title": "Передача дизайн-системы в разработку: от Figma Variables к CSS-переменным",
+        "content": (
+            "Как организовать единое именование токенов отступов, радиусов и цветов, "
+            "чтобы дизайнер и фронтендер разговаривали на одном языке."
         ),
     },
 ]
@@ -430,6 +479,206 @@ SEED_COMMENTS: list[dict[str, str | None]] = [
             "уменьшился с 950 МБ до 45 МБ."
         ),
     },
+    {
+        "key": "docker_2",
+        "post_title": "Уменьшение размера Docker-образа для Python и Node.js через multi-stage build",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": "docker_1",
+        "content": (
+            "А для Python ещё сильно ускоряет сборку кэш pip/uv и разделение "
+            "зависимостей от копирования исходников app/."
+        ),
+    },
+    {
+        "key": "ab_1",
+        "post_title": "Как выбрать метрику для A/B-теста при высокой дисперсии выручки?",
+        "author_email": "maria.math@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Если выбросы единичные, винзоризация по 99-му перцентилю плюс CUPED "
+            "обычно снижают дисперсию на 25–40%."
+        ),
+    },
+    {
+        "key": "ab_2",
+        "post_title": "Как выбрать метрику для A/B-теста при высокой дисперсии выручки?",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": "ab_1",
+        "content": (
+            "У нас ещё хорошо работала разбивка на конверсию в покупку и средний чек "
+            "среди платящих пользователей."
+        ),
+    },
+    {
+        "key": "pg_mig_1",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "ivan.data@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Начни с lock_timeout = '2s' перед ALTER TABLE: лучше миграция упадёт "
+            "с повтором, чем поставит очередь запросов в ожидание AccessExclusiveLock."
+        ),
+    },
+    {
+        "key": "pg_mig_2",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "sergey.devops@mentorproof.demo",
+        "parent_key": "pg_mig_1",
+        "content": ("Плюсую! Плюс мы добавили проверку unsafe-миграций прямо в CI-пайплайн."),
+    },
+    {
+        "key": "pg_mig_3",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": "pg_mig_2",
+        "content": ("А чем проверяете в CI — squawk или самописным скриптом поверх SQL?"),
+    },
+    {
+        "key": "pg_mig_4",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "sergey.devops@mentorproof.demo",
+        "parent_key": "pg_mig_3",
+        "content": (
+            "Используем squawk на PR плюс отдельный pre-deploy check, который "
+            "отлавливает CREATE INDEX без CONCURRENTLY."
+        ),
+    },
+    {
+        "key": "pg_mig_5",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "olga.frontend@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Как фронтендеру мне всегда важно понимать, как вы переживаете удаление "
+            "колонки: ведь старые клиенты ещё какое-то время могут слать старый контракт."
+        ),
+    },
+    {
+        "key": "pg_mig_6",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "ivan.data@mentorproof.demo",
+        "parent_key": "pg_mig_5",
+        "content": (
+            "Используем паттерн expand-and-contract: сначала перестаём читать/писать "
+            "колонку в коде и убираем NOT NULL, и только в следующем релизе делаем DROP."
+        ),
+    },
+    {
+        "key": "pg_mig_7",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "sergey.devops@mentorproof.demo",
+        "parent_key": "pg_mig_6",
+        "content": (
+            "А для нового NOT NULL удобно добавить CHECK (col IS NOT NULL) NOT VALID, "
+            "затем прогнать VALIDATE CONSTRAINT без блокировки чтения и записи."
+        ),
+    },
+    {
+        "key": "pg_mig_8",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "А если перед NOT NULL нужно заполнить старые строки на 50+ млн записей — "
+            "делать backfill батчами по primary key?"
+        ),
+    },
+    {
+        "key": "pg_mig_9",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "ivan.data@mentorproof.demo",
+        "parent_key": "pg_mig_8",
+        "content": (
+            "Да, именно батчами по 5–10 тысяч строк по id с короткой паузой и контролем "
+            "lag реплики, чтобы не забить I/O и autovacuum."
+        ),
+    },
+    {
+        "key": "pg_mig_10",
+        "post_title": "Как проводить миграции в PostgreSQL без блокировки продакшен-таблиц?",
+        "author_email": "dmitry.design@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Очень полезные ответы! Утащил себе схему про expand-and-contract — "
+            "теперь проще согласовывать доработки API с бэкендом."
+        ),
+    },
+    {
+        "key": "lang_err_1",
+        "post_title": "Частые ошибки в артиклях и временах на технических созвонах",
+        "author_email": "alex.python@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Очень полезная тема! После разбора Present Perfect стало намного проще "
+            "описывать свой опыт и результаты релизов."
+        ),
+    },
+    {
+        "key": "design_1",
+        "post_title": "Передача дизайн-системы в разработку: от Figma Variables к CSS-переменным",
+        "author_email": "olga.frontend@mentorproof.demo",
+        "parent_key": None,
+        "content": (
+            "Когда имена токенов в Figma совпадают с CSS custom properties 1-в-1, "
+            "ревью вёрстки занимает в два раза меньше времени."
+        ),
+    },
+]
+
+SEED_REACTIONS: list[tuple[str, str]] = [
+    ("py_1", "alex.python@mentorproof.demo"),
+    ("py_1", "sergey.devops@mentorproof.demo"),
+    ("py_1", "olga.frontend@mentorproof.demo"),
+    ("py_2", "ivan.data@mentorproof.demo"),
+    ("py_2", "olga.frontend@mentorproof.demo"),
+    ("sql_1", "ivan.data@mentorproof.demo"),
+    ("sql_1", "maria.math@mentorproof.demo"),
+    ("sql_1", "sergey.devops@mentorproof.demo"),
+    ("sql_1", "dmitry.design@mentorproof.demo"),
+    ("sql_2", "alex.python@mentorproof.demo"),
+    ("math_1", "maria.math@mentorproof.demo"),
+    ("math_1", "alex.python@mentorproof.demo"),
+    ("eng_1", "elena.lang@mentorproof.demo"),
+    ("eng_1", "dmitry.design@mentorproof.demo"),
+    ("eng_1", "ivan.data@mentorproof.demo"),
+    ("eng_2", "elena.lang@mentorproof.demo"),
+    ("eng_3", "alex.python@mentorproof.demo"),
+    ("eng_3", "dmitry.design@mentorproof.demo"),
+    ("ml_1", "ivan.data@mentorproof.demo"),
+    ("ml_1", "alex.python@mentorproof.demo"),
+    ("js_1", "olga.frontend@mentorproof.demo"),
+    ("js_1", "dmitry.design@mentorproof.demo"),
+    ("docker_1", "sergey.devops@mentorproof.demo"),
+    ("docker_2", "sergey.devops@mentorproof.demo"),
+    ("docker_2", "olga.frontend@mentorproof.demo"),
+    ("ab_1", "ivan.data@mentorproof.demo"),
+    ("ab_1", "alex.python@mentorproof.demo"),
+    ("ab_2", "ivan.data@mentorproof.demo"),
+    ("ab_2", "maria.math@mentorproof.demo"),
+    ("pg_mig_1", "alex.python@mentorproof.demo"),
+    ("pg_mig_1", "sergey.devops@mentorproof.demo"),
+    ("pg_mig_2", "alex.python@mentorproof.demo"),
+    ("pg_mig_4", "alex.python@mentorproof.demo"),
+    ("pg_mig_4", "ivan.data@mentorproof.demo"),
+    ("pg_mig_4", "olga.frontend@mentorproof.demo"),
+    ("pg_mig_5", "alex.python@mentorproof.demo"),
+    ("pg_mig_5", "dmitry.design@mentorproof.demo"),
+    ("pg_mig_6", "olga.frontend@mentorproof.demo"),
+    ("pg_mig_6", "ivan.data@mentorproof.demo"),
+    ("pg_mig_6", "maria.math@mentorproof.demo"),
+    ("pg_mig_6", "dmitry.design@mentorproof.demo"),
+    ("pg_mig_7", "alex.python@mentorproof.demo"),
+    ("pg_mig_7", "sergey.devops@mentorproof.demo"),
+    ("pg_mig_7", "maria.math@mentorproof.demo"),
+    ("pg_mig_9", "maria.math@mentorproof.demo"),
+    ("pg_mig_9", "alex.python@mentorproof.demo"),
+    ("pg_mig_9", "sergey.devops@mentorproof.demo"),
+    ("pg_mig_10", "alex.python@mentorproof.demo"),
+    ("pg_mig_10", "olga.frontend@mentorproof.demo"),
+    ("lang_err_1", "elena.lang@mentorproof.demo"),
+    ("lang_err_1", "ivan.data@mentorproof.demo"),
+    ("design_1", "dmitry.design@mentorproof.demo"),
+    ("design_1", "alex.python@mentorproof.demo"),
 ]
 SEED_CONVERSATIONS = [
     {
@@ -457,6 +706,11 @@ SEED_CONVERSATIONS = [
         "user2": "maria.math@mentorproof.demo",
         "topic": "Подготовка к выступлению на английском",
     },
+    {
+        "user1": "sergey.devops@mentorproof.demo",
+        "user2": "alex.python@mentorproof.demo",
+        "topic": "Основы SQL-запросов",
+    },
 ]
 
 
@@ -475,16 +729,112 @@ SEED_MESSAGES: list[SeedConversationMessages] = [
         "topic": "Оптимизация PostgreSQL",
         "messages": [
             {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Привет, Алексей! Делаю ленту событий для сервиса и хочу на одном занятии "
+                    "разобрать архитектуру REST API и курсорную пагинацию. Возьмёшь меня?"
+                ),
+            },
+            {
                 "sender": "alex.python@mentorproof.demo",
-                "content": "Привет! Поможешь разобраться с оптимизацией SQL-запросов?",
+                "content": (
+                    "Привет, Иван! Конечно, давай созвонимся или разберём код прямо здесь. "
+                    "Отправляй заявку на занятие по Веб-разработке."
+                ),
             },
             {
                 "sender": "ivan.data@mentorproof.demo",
-                "content": "Привет! Конечно. Начнём с EXPLAIN ANALYZE и проверки индексов.",
+                "content": ("Заявку отправил и согласовали на 18:00. Я на месте, готов начинать!"),
             },
             {
                 "sender": "alex.python@mentorproof.demo",
-                "content": "Отлично, подготовлю пример медленного запроса.",
+                "content": (
+                    "Начинаем занятие «Проектирование REST API и курсорной пагинации»! "
+                    "Скидывай, как у тебя сейчас устроен запрос выборки и пагинации."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Сейчас у меня обычный OFFSET/LIMIT по created_at DESC, но уже на 50-й "
+                    "странице запрос выполняется 420 мс, и при добавлении новых записей "
+                    "дублируются элементы между страницами."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Да, классическая проблема OFFSET: база всё равно сканирует и отбрасывает "
+                    "предыдущие строки, а сдвиг ленты ломает окна. Переходи на keyset-пагинацию: "
+                    "передавай в cursor пару (created_at, id) и фильтруй через "
+                    "WHERE (created_at, id) < (:ts, :id)."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Понял! А почему в курсоре важно добавлять именно id к created_at, а не "
+                    "ограничиться одной датой? И как лучше отдавать has_next без COUNT(*)?"
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Если две записи созданы в одну миллисекунду, одна дата потеряет строки — "
+                    "id гарантирует строгий порядок. Плюс создай составной индекс "
+                    "(created_at DESC, id DESC), а для has_next запрашивай limit + 1 строк: "
+                    "если пришло больше limit, значит есть следующая страница."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Переписал запрос и добавил составной индекс — время ответа упало с 420 мс "
+                    "до 6 мс, а дубликаты исчезли! Спасибо, на сегодня всё разобрали."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Отличный результат! Нажимаю «Завершить занятие», чтобы практика "
+                    "зафиксировалась в профиле."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Занятие завершено, оставил тебе отзыв по Веб-разработке! Кстати, хочу "
+                    "продолжить на следующей неделе уже по FastAPI — обсудим структуру проекта?"
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Рад помочь! Давай конечно — расскажи, что именно хочешь вынести в разбор "
+                    "на следующем занятии."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Собираю новый сервис: хочу разобраться, как чисто разделять роутеры, "
+                    "сервисный слой и репозитории, как прокидывать AsyncSession через Depends "
+                    "и сделать единый обработчик ошибок API."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Супер, отличная программа на 45 минут. Если четверг в 19:00 подходит — "
+                    "отправляй заявку на новое занятие по Python, я подтвержу."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Отправил заявку по теме «Разработка REST API на FastAPI»! Когда "
+                    "подтвердишь и нажмём «Начать занятие», сразу разберём мои роутеры."
+                ),
             },
         ],
     },
@@ -493,11 +843,30 @@ SEED_MESSAGES: list[SeedConversationMessages] = [
         "messages": [
             {
                 "sender": "ivan.data@mentorproof.demo",
-                "content": "Мария, здравствуйте! Хочу лучше понять сингулярное разложение матриц.",
+                "content": (
+                    "Мария, здравствуйте! Хочу разобраться с SVD-разложением и автоматизацией "
+                    "матричных вычислений на Python."
+                ),
             },
             {
                 "sender": "maria.math@mentorproof.demo",
-                "content": "Здравствуйте! Разберём SVD на небольшом числовом примере.",
+                "content": (
+                    "Здравствуйте, Иван! Отличная задача. Разберём пример на матрице 2×2 "
+                    "и перенесём вычисления в NumPy."
+                ),
+            },
+            {
+                "sender": "ivan.data@mentorproof.demo",
+                "content": (
+                    "Отправил запрос на занятие «Автоматизация математических вычислений». "
+                    "Подойдёт созвониться в среду в 19:00?"
+                ),
+            },
+            {
+                "sender": "maria.math@mentorproof.demo",
+                "content": (
+                    "Да, занятие подтвердила! В среду в 19:00 всё подробно разберём на практике."
+                ),
             },
         ],
     },
@@ -506,11 +875,42 @@ SEED_MESSAGES: list[SeedConversationMessages] = [
         "messages": [
             {
                 "sender": "alex.python@mentorproof.demo",
-                "content": "Елена, добрый день! Мне нужна практика английского перед техническим интервью.",
+                "content": (
+                    "Елена, добрый день! Мне нужна практика английского перед техническим "
+                    "интервью на позицию Python-разработчика."
+                ),
             },
             {
                 "sender": "elena.lang@mentorproof.demo",
-                "content": "Добрый день! Можем провести пробное собеседование на позицию Python-разработчика.",
+                "content": (
+                    "Добрый день, Алексей! Можем провести пробное интервью: 30 минут "
+                    "вопросов и 15 минут разбора формулировок."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Отличный формат, давайте в среду в 18:30. Отправил вам запрос на занятие "
+                    "по английскому."
+                ),
+            },
+            {
+                "sender": "elena.lang@mentorproof.demo",
+                "content": (
+                    "Занятие подтвердила! Вот ссылка на комнату созвона: "
+                    "https://meet.jit.si/repka-english-interview — жду вас в 18:30."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": "Спасибо за ссылку, уже подключаюсь!",
+            },
+            {
+                "sender": "elena.lang@mentorproof.demo",
+                "content": (
+                    "Занятие прошло отлично — вы уверенно отвечали на технические вопросы! "
+                    "Если оставите пару слов в отзыве, буду рада."
+                ),
             },
         ],
     },
@@ -519,11 +919,74 @@ SEED_MESSAGES: list[SeedConversationMessages] = [
         "messages": [
             {
                 "sender": "dmitry.design@mentorproof.demo",
-                "content": "Привет! Посмотрел твой проект. Давай обсудим навигацию и структуру экранов.",
+                "content": (
+                    "Привет, Алексей! Хочу освоить основы Python для автоматизации рутины "
+                    "в дизайн-системе. Поможешь разобраться на одном занятии?"
+                ),
             },
             {
                 "sender": "alex.python@mentorproof.demo",
-                "content": "Привет! Отлично, мне как раз нужна помощь с пользовательскими сценариями.",
+                "content": (
+                    "Привет, Дмитрий! Конечно, посмотрим твою задачу и напишем первый скрипт. "
+                    "Отправляй запрос на занятие по Python."
+                ),
+            },
+            {
+                "sender": "dmitry.design@mentorproof.demo",
+                "content": (
+                    "Спасибо за занятие по Python! Скрипт уже работает и экономит время, "
+                    "оставил отзыв в профиле."
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Рад был помочь! Если понадобится спроектировать базу данных под твой "
+                    "пет-проект — пиши, проведём второе занятие."
+                ),
+            },
+            {
+                "sender": "dmitry.design@mentorproof.demo",
+                "content": (
+                    "Как раз собрал структуру экранов и нужно разложить сущности по таблицам. "
+                    "Позанимаемся по SQL и индексам — отправил запрос!"
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Отлично поработали над схемой БД и индексами! Спасибо за ещё один отзыв "
+                    "после занятия."
+                ),
+            },
+        ],
+    },
+    {
+        "topic": "Основы SQL-запросов",
+        "messages": [
+            {
+                "sender": "sergey.devops@mentorproof.demo",
+                "content": (
+                    "Привет, Алексей! Хочу подтянуть базовые SQL-запросы и JOIN для разбора "
+                    "логов в PostgreSQL. Поможешь?"
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": (
+                    "Привет, Сергей! Конечно, отправляй запрос на занятие — как раз сейчас "
+                    "свободен, можем сразу начать."
+                ),
+            },
+            {
+                "sender": "sergey.devops@mentorproof.demo",
+                "content": (
+                    "Отправил запрос по теме «Основы SQL-запросов» и подключил тестовую таблицу!"
+                ),
+            },
+            {
+                "sender": "alex.python@mentorproof.demo",
+                "content": ("Подтвердил и запустил занятие, переходим к первым SELECT и JOIN."),
             },
         ],
     },
@@ -533,6 +996,11 @@ SEED_INVITATIONS = [
     {
         "sender": "alex.python@mentorproof.demo",
         "recipient": "maria.math@mentorproof.demo",
+        "status": "pending",
+    },
+    {
+        "sender": "olga.frontend@mentorproof.demo",
+        "recipient": "alex.python@mentorproof.demo",
         "status": "pending",
     },
     {
@@ -574,7 +1042,7 @@ SEED_SESSIONS = [
     },
     {
         "mentor": "alex.python@mentorproof.demo",
-        "student": "elena.lang@mentorproof.demo",
+        "student": "sergey.devops@mentorproof.demo",
         "skill": "SQL",
         "topic": "Основы SQL-запросов",
         "status": "in_progress",
@@ -588,7 +1056,7 @@ SEED_SESSIONS = [
     },
     {
         "mentor": "ivan.data@mentorproof.demo",
-        "student": "alex.python@mentorproof.demo",
+        "student": "olga.frontend@mentorproof.demo",
         "skill": "SQL",
         "topic": "Оптимизация запросов PostgreSQL",
         "status": "completed",
@@ -619,6 +1087,62 @@ SEED_SESSIONS = [
         "student": "sergey.devops@mentorproof.demo",
         "skill": "Figma",
         "topic": "Ревью прототипа админ-панели",
+        "status": "completed",
+    },
+    {
+        "mentor": "elena.lang@mentorproof.demo",
+        "student": "alex.python@mentorproof.demo",
+        "skill": "Английский язык",
+        "topic": "Практика английского перед техническим интервью",
+        "status": "completed",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "sergey.devops@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Асинхронный CLI и автоматизация деплоя на Python",
+        "status": "completed",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "olga.frontend@mentorproof.demo",
+        "skill": "Python",
+        "topic": "Автоматизация разбора учебных текстов на Python",
+        "status": "completed",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "dmitry.design@mentorproof.demo",
+        "skill": "SQL",
+        "topic": "Проектирование схемы базы данных и индексов",
+        "status": "completed",
+    },
+    {
+        "mentor": "alex.python@mentorproof.demo",
+        "student": "ivan.data@mentorproof.demo",
+        "skill": "Веб-разработка",
+        "topic": "Проектирование REST API и курсорной пагинации",
+        "status": "completed",
+    },
+    {
+        "mentor": "ivan.data@mentorproof.demo",
+        "student": "elena.lang@mentorproof.demo",
+        "skill": "SQL",
+        "topic": "Аналитические запросы и оконные функции в SQL",
+        "status": "completed",
+    },
+    {
+        "mentor": "ivan.data@mentorproof.demo",
+        "student": "sergey.devops@mentorproof.demo",
+        "skill": "Машинное обучение",
+        "topic": "Валидация моделей и борьба с переобучением",
+        "status": "completed",
+    },
+    {
+        "mentor": "ivan.data@mentorproof.demo",
+        "student": "olga.frontend@mentorproof.demo",
+        "skill": "A/B тестирование",
+        "topic": "Расчёт выборки и оценка результатов A/B-теста",
         "status": "completed",
     },
 ]
@@ -665,6 +1189,79 @@ SEED_REVIEWS: list[SeedReview] = [
     {
         "session_topic": "Ревью прототипа админ-панели",
         "comment": "Дали много конкретных советов по сетке, контрастности и навигации.",
+        "status": "published",
+        "scores": {
+            "knowledge": 4,
+            "communication": 5,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Асинхронный CLI и автоматизация деплоя на Python",
+        "comment": (
+            "Разобрали asyncio и аккуратную обработку ошибок при деплое, "
+            "сразу перенесли в рабочий скрипт."
+        ),
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Автоматизация разбора учебных текстов на Python",
+        "comment": "Очень понятно и без лишней теории, помог написать парсер с нуля.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 4,
+        },
+    },
+    {
+        "session_topic": "Проектирование схемы базы данных и индексов",
+        "comment": "Помог нормализовать таблицы и подобрать составные индексы под запросы.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 4,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Проектирование REST API и курсорной пагинации",
+        "comment": "Отличный разбор контрактов API, статусов ошибок и курсорной пагинации.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Аналитические запросы и оконные функции в SQL",
+        "comment": "На реальных примерах показал ROW_NUMBER, LAG и расчёт когорт.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 5,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Валидация моделей и борьба с переобучением",
+        "comment": "Разобрали StratifiedKFold и отбор признаков — качество на валидации выросло.",
+        "status": "published",
+        "scores": {
+            "knowledge": 5,
+            "communication": 4,
+            "effectiveness": 5,
+        },
+    },
+    {
+        "session_topic": "Расчёт выборки и оценка результатов A/B-теста",
+        "comment": "Чётко объяснил расчёт MDE и проверку статистической значимости.",
         "status": "published",
         "scores": {
             "knowledge": 4,
@@ -797,6 +1394,15 @@ async def seed_categories_and_skills(
             result_skill = await session.execute(stmt_skill)
             skill = result_skill.scalar_one_or_none()
 
+            if skill is None and skill_name == "Английский язык":
+                legacy_stmt = select(SkillTag).where(SkillTag.name == "Английский (разговорный)")
+                skill = (await session.execute(legacy_stmt)).scalar_one_or_none()
+                if skill is not None:
+                    skill.name = skill_name
+                    skill.description = skill_desc
+                    await session.flush()
+                    print("  ~ Навык переименован: Английский (разговорный) -> Английский язык")
+
             if skill is None:
                 skill = SkillTag(
                     category_id=category.id,
@@ -848,6 +1454,7 @@ async def seed_users(session: AsyncSession) -> dict[str, User]:
             profile = Profile(
                 user_id=user.id,
                 display_name=user_data["display_name"],
+                avatar_url=user_data.get("avatar_url"),
                 bio=user_data["bio"],
                 location=user_data["location"],
             )
@@ -858,15 +1465,20 @@ async def seed_users(session: AsyncSession) -> dict[str, User]:
         else:
             stmt_profile = select(Profile).where(Profile.user_id == user.id)
             profile_res = await session.execute(stmt_profile)
-            if profile_res.scalar_one_or_none() is None:
+            existing_profile = profile_res.scalar_one_or_none()
+            if existing_profile is None:
                 session.add(
                     Profile(
                         user_id=user.id,
                         display_name=user_data["display_name"],
+                        avatar_url=user_data.get("avatar_url"),
                         bio=user_data["bio"],
                         location=user_data["location"],
                     )
                 )
+                await session.flush()
+            elif existing_profile.avatar_url is None and user_data.get("avatar_url"):
+                existing_profile.avatar_url = user_data["avatar_url"]
                 await session.flush()
             print(f"Пользователь уже существует: {user_data['email']}")
 
@@ -1042,13 +1654,19 @@ async def seed_messages(
     from app.models.message import Message
 
     created_count = 0
+    now = datetime.now(UTC)
 
     for item in SEED_MESSAGES:
         conversation = conversations_map[item["topic"]]
+        messages_list = item["messages"]
 
-        for message_data in item["messages"]:
-            sender = users_map[message_data["sender"]]
+        for idx, message_data in enumerate(messages_list):
+            sender_email = message_data["sender"]
+            sender = users_map[sender_email]
             content = message_data["content"]
+            is_already_read = any(
+                later["sender"] != sender_email for later in messages_list[idx + 1 :]
+            )
 
             stmt = select(Message).where(
                 Message.conversation_id == conversation.id,
@@ -1059,12 +1677,15 @@ async def seed_messages(
             existing_message = result.scalar_one_or_none()
 
             if existing_message is not None:
+                if is_already_read and existing_message.read_at is None:
+                    existing_message.read_at = now
                 continue
 
             message = Message(
                 conversation_id=conversation.id,
                 sender_id=sender.id,
                 content=content,
+                read_at=now if is_already_read else None,
             )
             session.add(message)
             await session.flush()
@@ -1226,12 +1847,35 @@ async def seed_sessions(
     return sessions_map
 
 
+async def seed_reactions(
+    session: AsyncSession,
+    comments_by_key: dict[str, Comment],
+    users_map: dict[str, User],
+) -> None:
+    """Поставить демонстрационные реакции на комментарии без дубликатов."""
+    from app.repositories.reaction_repository import reaction_repository
+
+    created_reactions = 0
+    for comment_key, reactor_email in SEED_REACTIONS:
+        comment = comments_by_key.get(comment_key)
+        reactor = users_map.get(reactor_email)
+        if comment is None or reactor is None or comment.author_id == reactor.id:
+            continue
+        _, created = await reaction_repository.add_or_get(reactor.id, comment.id, session=session)
+        if created:
+            created_reactions += 1
+
+    print("-" * 50)
+    print(f"Реакции готовы. Создано реакций: {created_reactions}.")
+
+
 async def seed_all(session: AsyncSession) -> None:
     """Полностью наполнить базу начальными данными и зафиксировать транзакцию."""
     categories_map, skills_map = await seed_categories_and_skills(session)
     users_map = await seed_users(session)
     posts_map = await seed_posts(session, users_map, categories_map, skills_map)
-    await seed_comments(session, posts_map, users_map)
+    comments_by_key = await seed_comments(session, posts_map, users_map)
+    await seed_reactions(session, comments_by_key, users_map)
     conversations_map = await seed_conversations(session, users_map)
     await seed_messages(session, users_map, conversations_map)
     await seed_invitations(session, users_map)
@@ -1309,6 +1953,42 @@ async def seed_reputation_metrics() -> None:
                 source_type="comment",
                 source_id=comment_id,
                 idempotency_key=f"comment:{comment_id}",
+                session=session,
+            )
+
+        # Karma за демонстрационные реакции на комментарии.
+        comment_lookup: dict[str, tuple[UUID, UUID]] = {}
+        for comment_item in SEED_COMMENTS:
+            key = comment_item.get("key")
+            if not key or not comment_item.get("post_title") or not comment_item.get("content"):
+                continue
+            c_stmt = (
+                select(Comment.id, Comment.author_id)
+                .join(HubPost, HubPost.id == Comment.post_id)
+                .where(
+                    HubPost.title == comment_item["post_title"],
+                    Comment.content == comment_item["content"],
+                )
+            )
+            c_row = (await session.execute(c_stmt)).one_or_none()
+            if c_row is not None:
+                comment_lookup[key] = (c_row[0], c_row[1])
+
+        for comment_key, reactor_email in SEED_REACTIONS:
+            comment_info = comment_lookup.get(comment_key)
+            reactor_id = await session.scalar(select(User.id).where(User.email == reactor_email))
+            if comment_info is None or reactor_id is None:
+                continue
+            comment_id, author_id = comment_info
+            if author_id == reactor_id:
+                continue
+            await metric_repository.record_karma_event(
+                user_id=author_id,
+                event_type="COMMENT_REACTION_RECEIVED",
+                points=settings.KARMA_COMMENT_REACTION_RECEIVED,
+                source_type="comment",
+                source_id=comment_id,
+                idempotency_key=f"reaction:{reactor_id}:{comment_id}",
                 session=session,
             )
 
