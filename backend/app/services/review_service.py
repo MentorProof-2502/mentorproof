@@ -23,12 +23,31 @@ def _review_data(review, session) -> dict:
             "В отзыве отсутствуют обязательные оценки",
         )
 
+    reviewer_user = review.__dict__.get("reviewer") or session.__dict__.get("student")
+    author = None
+    if reviewer_user is not None:
+        profile = reviewer_user.__dict__.get("profile")
+        author = {
+            "id": reviewer_user.id,
+            "displayName": (
+                profile.display_name
+                if profile is not None and profile.display_name
+                else "Пользователь"
+            ),
+            "avatarUrl": profile.avatar_url if profile is not None else None,
+        }
+
+    skill_tag = session.__dict__.get("skill_tag")
+    skill = {"id": skill_tag.id, "name": skill_tag.name} if skill_tag is not None else None
+
     return {
         "id": review.id,
         "sessionId": review.session_id,
         "authorId": review.reviewer_id,
         "recipientId": review.reviewee_id,
         "skillId": session.skill_tag_id,
+        "author": author,
+        "skill": skill,
         "scores": {
             "knowledge": scores["knowledge"],
             "communication": scores["communication"],

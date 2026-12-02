@@ -25,6 +25,21 @@ class ReviewScoresResponse(BaseModel):
     effectiveness: int
 
 
+class ReviewAuthorResponse(BaseModel):
+    """Публичная информация об авторе отзыва."""
+
+    id: UUID
+    displayName: str
+    avatarUrl: str | None = None
+
+
+class ReviewSkillResponse(BaseModel):
+    """Краткая информация о навыке отзыва."""
+
+    id: UUID
+    name: str
+
+
 class ReviewResponse(BaseModel):
     """Полная информация об отзыве."""
 
@@ -33,6 +48,8 @@ class ReviewResponse(BaseModel):
     authorId: UUID
     recipientId: UUID
     skillId: UUID
+    author: ReviewAuthorResponse | None = None
+    skill: ReviewSkillResponse | None = None
     scores: ReviewScoresResponse
     comment: str | None
     createdAt: datetime

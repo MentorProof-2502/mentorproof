@@ -65,6 +65,8 @@ function mergeProfileData(base, apiData) {
         completedSessionsCount: apiData.completedSessionsCount
           ?? baseObj.stats.completedSessionsCount,
         reviewsCount: apiData.reviewsCount ?? baseObj.stats.reviewsCount,
+        uniqueLearnersCount: apiData.uniqueLearnersCount
+          ?? baseObj.stats.uniqueLearnersCount,
       };
   return {
     ...baseObj,
@@ -509,10 +511,10 @@ function ProfilePage({ isOwnProfile = true, userId = null, navigate = navigateTo
                       {reviews.map((review) => (
                         <li key={review.id}>
                           <div className="review-item__top">
-                            {review.learner?.id || review.learnerId || review.authorId ? (
-                              <Link to={`/users/${review.learner?.id || review.learnerId || review.authorId}`}>{review.learner?.displayName || review.learnerName || "Ученик"}</Link>
+                            {review.learner?.id || review.learnerId || review.author?.id || review.authorId ? (
+                              <Link to={`/users/${review.learner?.id || review.learnerId || review.author?.id || review.authorId}`}>{review.learner?.displayName || review.learnerName || review.author?.displayName || "Ученик"}</Link>
                             ) : (
-                              <strong>{review.learner?.displayName || review.learnerName || "Ученик"}</strong>
+                              <strong>{review.learner?.displayName || review.learnerName || review.author?.displayName || "Ученик"}</strong>
                             )}
                             <time>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(review.sessionEndedAt || review.createdAt))}</time>
                           </div>

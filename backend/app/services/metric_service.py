@@ -112,6 +112,10 @@ async def get_user_metrics(user_id: UUID, db: AsyncSession) -> dict:
         user_id,
         session=db,
     )
+    unique_learners = await metric_repository.get_unique_learners_count(
+        user_id,
+        session=db,
+    )
 
     soft_value = (
         round(float(user_metric.soft_skill_score), 2)
@@ -124,6 +128,7 @@ async def get_user_metrics(user_id: UUID, db: AsyncSession) -> dict:
     return {
         "userId": user_id,
         "completedSessionsCount": completed_sessions,
+        "uniqueLearnersCount": unique_learners,
         "reviewsCount": reviews_count,
         "softSkills": {
             "value": soft_value,
